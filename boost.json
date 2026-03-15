@@ -1,0 +1,19 @@
+{
+    "agents": [
+        "copilot"
+    ],
+    "guidelines": true,
+    "herd_mcp": false,
+    "mcp": true,
+    "nightwatch_mcp": false,
+    "packages": [
+        "spatie/laravel-permission"
+    ],
+    "sail": false,
+    "skills": [
+        "mcp-development",
+        "inertia-vue-development",
+        "tailwindcss-development",
+        "laravel-permission-development"
+    ]
+}
