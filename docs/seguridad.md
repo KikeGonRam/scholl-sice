@@ -29,7 +29,7 @@ El super-administrador entra a cualquier escuela, salvo a su configuración. El 
 - **Asignación de roles:** dirección no puede crear super-administradores.
 - **Producción:** no se cargan datos de ejemplo y la cuenta inicial recibe una contraseña al azar si no defines una.
 - **Servidor MCP:** `/sice` requiere un token de Sanctum.
-- **Dependencias:** cada cambio se revisa con `composer audit` y `npm audit`, y Dependabot propone actualizaciones cada mes.
+- **Dependencias:** cada cambio se revisa con `composer audit` y `npm audit`, y Dependabot propone cada mes las actualizaciones compatibles.
 
 Todo esto se comprueba en [`tests/Feature/Security`](../tests/Feature/Security).
 
