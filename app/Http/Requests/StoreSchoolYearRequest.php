@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\SchoolRoles;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +10,7 @@ class StoreSchoolYearRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasAnyRole(['school-admin', 'coordinator']);
+        return $this->user()->hasAnyRole(SchoolRoles::PLANNING);
     }
 
     public function rules(): array
@@ -24,29 +25,29 @@ class StoreSchoolYearRequest extends FormRequest
                     ->where('school_id', $schoolId)
                     ->where('education_level', $this->education_level),
             ],
-            'start_date'      => ['required', 'date'],
-            'end_date'        => ['required', 'date', 'after:start_date'],
-            'period_type'     => ['required', Rule::in([
-                'bimestral','trimestral','cuatrimestral','semestral',
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after:start_date'],
+            'period_type' => ['required', Rule::in([
+                'bimestral', 'trimestral', 'cuatrimestral', 'semestral',
             ])],
             'education_level' => ['required', Rule::in([
-                'preescolar','primaria','secundaria',
-                'preparatoria','universidad','general',
+                'preescolar', 'primaria', 'secundaria',
+                'preparatoria', 'universidad', 'general',
             ])],
-            'notes'           => ['nullable', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:500'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'name.required'         => 'El nombre del ciclo es obligatorio.',
-            'name.regex'            => 'El formato debe ser YYYY-YYYY. Ej: 2024-2025.',
-            'name.unique'           => 'Ya existe un ciclo con ese nombre para este nivel.',
-            'start_date.required'   => 'La fecha de inicio es obligatoria.',
-            'end_date.required'     => 'La fecha de fin es obligatoria.',
-            'end_date.after'        => 'La fecha de fin debe ser posterior al inicio.',
-            'period_type.required'  => 'El tipo de período es obligatorio.',
+            'name.required' => 'El nombre del ciclo es obligatorio.',
+            'name.regex' => 'El formato debe ser YYYY-YYYY. Ej: 2024-2025.',
+            'name.unique' => 'Ya existe un ciclo con ese nombre para este nivel.',
+            'start_date.required' => 'La fecha de inicio es obligatoria.',
+            'end_date.required' => 'La fecha de fin es obligatoria.',
+            'end_date.after' => 'La fecha de fin debe ser posterior al inicio.',
+            'period_type.required' => 'El tipo de período es obligatorio.',
             'education_level.required' => 'El nivel educativo es obligatorio.',
         ];
     }

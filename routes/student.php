@@ -29,9 +29,13 @@ Route::middleware('student.profile')->group(function () {
         [StudentPortalController::class, 'announcements']
     )->name('announcements');
 
-    Route::post('/boleta',
+    Route::get('/boleta',
         [StudentPortalController::class, 'downloadBoleta']
     )->middleware('throttle:exports')->name('boleta');
+
+    Route::get('/payments/{payment}/receipt',
+        [StudentPortalController::class, 'receipt']
+    )->middleware('throttle:exports')->name('payments.receipt');
 
     Route::get('/messages',
         [StudentPortalController::class, 'messages']

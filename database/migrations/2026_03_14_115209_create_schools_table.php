@@ -23,13 +23,13 @@ return new class extends Migration
             $table->string('website')->nullable();
             $table->string('director_name')->nullable();
             $table->json('education_levels')->nullable()
-                  ->comment('Niveles: preescolar,primaria,secundaria,preparatoria,universidad');
+                ->comment('Niveles: preescolar,primaria,secundaria,preparatoria,universidad');
             $table->string('plan', 30)->default('basic')
-                  ->comment('Valores: basic, professional, enterprise');
+                ->comment('Valores: basic, professional, enterprise');
             $table->integer('max_students')->default(500);
             $table->boolean('active')->default(true);
             $table->json('settings')->nullable()
-                  ->comment('Configuraciones generales de la escuela');
+                ->comment('Configuraciones generales de la escuela');
             $table->timestamps();
             $table->softDeletes();
         });

@@ -15,7 +15,7 @@ class SchoolScope implements Scope
             : null;
 
         if ($school) {
-            $builder->where($model->getTable() . '.school_id', $school->id);
+            $builder->where($model->getTable().'.school_id', $school->id);
         }
     }
 }

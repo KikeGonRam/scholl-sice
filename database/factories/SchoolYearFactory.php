@@ -14,10 +14,10 @@ class SchoolYearFactory extends Factory
 
         return [
             'school_id' => School::factory(),
-            'name' => $start->format('Y') . '-' . $end->format('Y'),
+            'name' => $start->format('Y').'-'.$end->format('Y'),
             'start_date' => $start->toDateString(),
             'end_date' => $end->toDateString(),
-            'period_type' => $this->faker->randomElement(['bimestral','trimestral','semestral']),
+            'period_type' => $this->faker->randomElement(['bimestral', 'trimestral', 'semestral']),
             'periods_count' => 6,
             'education_level' => 'secundaria',
             'status' => 'active',

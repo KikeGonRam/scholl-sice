@@ -28,7 +28,7 @@ class Teacher extends Model
     {
         return [
             'education_levels' => 'array',
-            'withdrawal_date'  => 'date',
+            'withdrawal_date' => 'date',
         ];
     }
 
@@ -39,7 +39,7 @@ class Teacher extends Model
 
     public function getPhotoUrlAttribute(): ?string
     {
-        return $this->photo ? asset('storage/' . $this->photo) : null;
+        return $this->photo ? asset('storage/'.$this->photo) : null;
     }
 
     public function user(): BelongsTo

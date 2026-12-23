@@ -28,13 +28,13 @@ class SchoolYearController extends Controller
             ->withQueryString();
 
         return Inertia::render('School/SchoolYears/Index', [
-            'school'      => $school->only('id', 'name', 'slug'),
-            'schoolYears' => SchoolYearResource::collection($schoolYears),
-            'current'     => new SchoolYearResource(
-                                 SchoolYear::with('periods')
-                                     ->current()
-                                     ->first()
-                             ),
+            'school' => $school->only('id', 'name', 'slug'),
+            'schoolYears' => $schoolYears->through(fn ($item) => SchoolYearResource::make($item)->resolve()),
+            'current' => new SchoolYearResource(
+                SchoolYear::with('periods')
+                    ->current()
+                    ->first()
+            ),
         ]);
     }
 
@@ -62,7 +62,7 @@ class SchoolYearController extends Controller
         $schoolYear->load('periods');
 
         return Inertia::render('School/SchoolYears/Show', [
-            'school'     => $school->only('id', 'name', 'slug'),
+            'school' => $school->only('id', 'name', 'slug'),
             'schoolYear' => new SchoolYearResource($schoolYear),
         ]);
     }
@@ -75,7 +75,7 @@ class SchoolYearController extends Controller
         $schoolYear->load('periods');
 
         return Inertia::render('School/SchoolYears/Edit', [
-            'school'     => $school->only('id', 'name', 'slug'),
+            'school' => $school->only('id', 'name', 'slug'),
             'schoolYear' => new SchoolYearResource($schoolYear),
         ]);
     }
@@ -104,7 +104,7 @@ class SchoolYearController extends Controller
 
         return redirect()
             ->route('school.school-years.index', $school)
-            ->with('success', "Ciclo eliminado correctamente.");
+            ->with('success', 'Ciclo eliminado correctamente.');
     }
 
     public function activate(
@@ -139,6 +139,10 @@ class SchoolYearController extends Controller
         CloneSchoolYearAction $action
     ): RedirectResponse {
         $clone = $action->execute($schoolYear);
+
+        if (! $clone) {
+            return back()->with('error', 'Ya existe un ciclo con el siguiente periodo escolar para ese nivel.');
+        }
 
         return redirect()
             ->route('school.school-years.show', [$school, $clone])

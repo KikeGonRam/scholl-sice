@@ -23,6 +23,7 @@ class UpdateSchoolGeneralAction
         }
 
         $school->update($data);
+
         return $school->fresh();
     }
 }

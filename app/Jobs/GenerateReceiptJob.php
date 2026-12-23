@@ -11,6 +11,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GenerateReceiptJob implements ShouldQueue
 {
@@ -20,6 +21,18 @@ class GenerateReceiptJob implements ShouldQueue
         private int $paymentId,
         private int $schoolId
     ) {}
+
+    /** Entrega el recibo y, si la cola aún no lo generó, lo crea en ese momento. */
+    public static function download(Payment $payment): StreamedResponse
+    {
+        $disk = Storage::disk('local');
+
+        if (! $disk->exists($payment->receiptPath())) {
+            self::dispatchSync($payment->id, $payment->school_id);
+        }
+
+        return $disk->download($payment->receiptPath(), "{$payment->receipt_number}.pdf");
+    }
 
     public function handle(): void
     {
@@ -33,12 +46,11 @@ class GenerateReceiptJob implements ShouldQueue
 
         $pdf = Pdf::loadView('pdf.receipt', [
             'payment' => $payment,
-            'school'  => $school,
-        ])->setPaper('half-letter', 'portrait');
+            'school' => $school,
+        ])->setPaper('a5', 'portrait');
 
-        $path = "schools/{$this->schoolId}/receipts/"
-              . "{$payment->receipt_number}.pdf";
-
-        Storage::disk('public')->put($path, $pdf->output());
+        // Disco privado: el recibo lleva nombre y matrícula, y su folio es
+        // consecutivo, así que en el disco público cualquiera podría adivinarlo.
+        Storage::disk('local')->put($payment->receiptPath(), $pdf->output());
     }
 }

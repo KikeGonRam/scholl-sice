@@ -13,7 +13,7 @@ class AttachGuardianAction
     {
         return DB::transaction(function () use ($request, $student) {
             $data = $request->validated();
-            $data['school_id']  = $student->school_id;
+            $data['school_id'] = $student->school_id;
             $data['student_id'] = $student->id;
 
             // Si este tutor es primario, desmarcar el anterior

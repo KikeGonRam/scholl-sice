@@ -10,7 +10,7 @@ trait BelongsToSchool
 {
     public static function bootBelongsToSchool(): void
     {
-        static::addGlobalScope(new SchoolScope());
+        static::addGlobalScope(new SchoolScope);
 
         static::creating(function ($model) {
             if (empty($model->school_id)) {

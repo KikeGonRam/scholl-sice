@@ -15,19 +15,19 @@ class DashboardController extends Controller
         $schools = School::withCount('users')->get();
 
         $stats = [
-            'total_schools'    => $schools->count(),
-            'active_schools'   => $schools->where('active', true)->count(),
+            'total_schools' => $schools->count(),
+            'active_schools' => $schools->where('active', true)->count(),
             'inactive_schools' => $schools->where('active', false)->count(),
-            'schools_by_plan'  => [
-                'basic'        => $schools->where('plan', 'basic')->count(),
+            'schools_by_plan' => [
+                'basic' => $schools->where('plan', 'basic')->count(),
                 'professional' => $schools->where('plan', 'professional')->count(),
-                'enterprise'   => $schools->where('plan', 'enterprise')->count(),
+                'enterprise' => $schools->where('plan', 'enterprise')->count(),
             ],
             'schools_by_level' => $schools
                 ->flatMap(fn ($s) => $s->education_levels ?? [])
                 ->countBy()
                 ->toArray(),
-            'recent_schools'   => $schools
+            'recent_schools' => $schools
                 ->sortByDesc('created_at')
                 ->take(5)
                 ->values(),

@@ -7,15 +7,20 @@ use App\Domain\School\Actions\UpdateSchoolGeneralAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateGradingConfigRequest;
 use App\Http\Requests\UpdateSchoolGeneralRequest;
+use App\Http\Resources\SchoolResource;
 use App\Models\GradeRubric;
 use App\Models\GradingConfig;
+use App\Models\Guardian;
 use App\Models\School;
 use App\Models\SchoolNotificationSetting;
+use App\Models\Student;
+use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -44,8 +49,8 @@ class SettingsController extends Controller implements HasMiddleware
 
     public function index(School $school): Response
     {
-        $config        = GradingConfig::forCurrentSchool();
-        $rubrics       = GradeRubric::active()->get();
+        $config = GradingConfig::forCurrentSchool();
+        $rubrics = GradeRubric::active()->get();
         $notifications = SchoolNotificationSetting::forCurrentSchool();
 
         $users = User::with('roles')
@@ -58,13 +63,12 @@ class SettingsController extends Controller implements HasMiddleware
             ->get(['id', 'name']);
 
         return Inertia::render('School/Settings/Index', [
-            'school'        => new \App\Http\Resources\SchoolResource($school),
-            'config'        => $config,
-            'rubrics'       => $rubrics,
+            'school' => new SchoolResource($school),
+            'config' => $config,
+            'rubrics' => $rubrics,
             'notifications' => $notifications,
-            'users'         => $users,
-            'roles'         => $roles,
-            'apiKey'        => hash('sha256', (string) $school->id),
+            'users' => $users,
+            'roles' => $roles,
         ]);
     }
 
@@ -93,6 +97,7 @@ class SettingsController extends Controller implements HasMiddleware
 
         try {
             $action->execute($request, $config);
+
             return back()->with('success',
                 'Configuración de calificaciones actualizada.'
             );
@@ -110,16 +115,16 @@ class SettingsController extends Controller implements HasMiddleware
         School $school
     ): RedirectResponse {
         $data = $request->validate([
-            'notify_payment_received'     => ['boolean'],
-            'notify_payment_overdue'      => ['boolean'],
-            'notify_new_announcement'     => ['boolean'],
-            'notify_student_absence'      => ['boolean'],
-            'notify_grade_published'      => ['boolean'],
-            'parent_notify_grades'        => ['boolean'],
-            'parent_notify_absences'      => ['boolean'],
-            'parent_notify_payments'      => ['boolean'],
+            'notify_payment_received' => ['boolean'],
+            'notify_payment_overdue' => ['boolean'],
+            'notify_new_announcement' => ['boolean'],
+            'notify_student_absence' => ['boolean'],
+            'notify_grade_published' => ['boolean'],
+            'parent_notify_grades' => ['boolean'],
+            'parent_notify_absences' => ['boolean'],
+            'parent_notify_payments' => ['boolean'],
             'parent_notify_announcements' => ['boolean'],
-            'admin_email'                 => ['nullable', 'email'],
+            'admin_email' => ['nullable', 'email'],
         ]);
 
         foreach ([
@@ -150,29 +155,49 @@ class SettingsController extends Controller implements HasMiddleware
         School $school
     ): RedirectResponse {
         $data = $request->validate([
-            'name'     => ['required', 'string', 'max:80'],
-            'email'    => ['required', 'email',
+            'name' => ['required', 'string', 'max:80'],
+            'email' => ['required', 'email',
                 Rule::unique('users', 'email')],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'role'     => ['required', 'string', Rule::in(self::ALLOWED_SCHOOL_ROLES)],
+            'role' => ['required', 'string', Rule::in(self::ALLOWED_SCHOOL_ROLES)],
         ]);
 
         $user = User::create([
-            'name'              => $data['name'],
-            'email'             => $data['email'],
-            'password'          => \Illuminate\Support\Facades\Hash::make(
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => Hash::make(
                 $data['password']
             ),
-            'school_id'         => $school->id,
-            'active'            => true,
+            'school_id' => $school->id,
+            'active' => true,
             'email_verified_at' => now(),
         ]);
 
         $user->assignRole($data['role']);
+        $this->linkProfile($user);
 
         return back()->with('success',
             "Usuario \"{$user->name}\" creado correctamente."
         );
+    }
+
+    /**
+     * Une la cuenta con el expediente que ya tiene ese correo, para que el
+     * docente, alumno o tutor vea sus propios datos al entrar.
+     */
+    private function linkProfile(User $user): void
+    {
+        $profile = match (true) {
+            $user->hasRole('teacher') => Teacher::query(),
+            $user->hasRole('student') => Student::query(),
+            $user->hasAnyRole(['guardian', 'parent']) => Guardian::query()->where('has_portal_access', true),
+            default => null,
+        };
+
+        $profile?->where('school_id', $user->school_id)
+            ->where('email', $user->email)
+            ->whereNull('user_id')
+            ->update(['user_id' => $user->id]);
     }
 
     public function updateUserRole(
@@ -242,7 +267,7 @@ class SettingsController extends Controller implements HasMiddleware
         ]);
 
         $user->update([
-            'password' => \Illuminate\Support\Facades\Hash::make(
+            'password' => Hash::make(
                 $data['password']
             ),
         ]);

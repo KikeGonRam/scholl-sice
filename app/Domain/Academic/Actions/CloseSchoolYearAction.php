@@ -14,12 +14,12 @@ class CloseSchoolYearAction
             // Cerrar y bloquear todos los períodos
             Period::where('school_year_id', $schoolYear->id)
                 ->update([
-                    'status'        => 'closed',
+                    'status' => 'closed',
                     'grades_locked' => true,
                 ]);
 
             $schoolYear->update([
-                'status'     => 'closed',
+                'status' => 'closed',
                 'is_current' => false,
             ]);
         });

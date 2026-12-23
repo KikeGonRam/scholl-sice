@@ -20,26 +20,22 @@ class SchoolController extends Controller
     public function index(Request $request): Response
     {
         $schools = School::withCount(['users'])
-            ->when($request->search, fn ($q, $s) =>
-                $q->where('name', 'like', "%{$s}%")
-                  ->orWhere('cct', 'like', "%{$s}%")
-                  ->orWhere('city', 'like', "%{$s}%")
+            ->when($request->search, fn ($q, $s) => $q->where('name', 'like', "%{$s}%")
+                ->orWhere('cct', 'like', "%{$s}%")
+                ->orWhere('city', 'like', "%{$s}%")
             )
-            ->when($request->plan, fn ($q, $p) =>
-                $q->where('plan', $p)
+            ->when($request->plan, fn ($q, $p) => $q->where('plan', $p)
             )
-            ->when($request->status !== null && $request->status !== '', fn ($q) =>
-                $q->where('active', filter_var($request->status, FILTER_VALIDATE_BOOLEAN))
+            ->when($request->status !== null && $request->status !== '', fn ($q) => $q->where('active', filter_var($request->status, FILTER_VALIDATE_BOOLEAN))
             )
-            ->when($request->level, fn ($q, $l) =>
-                $q->whereJsonContains('education_levels', $l)
+            ->when($request->level, fn ($q, $l) => $q->whereJsonContains('education_levels', $l)
             )
             ->latest()
             ->paginate(12)
             ->withQueryString();
 
         return Inertia::render('SuperAdmin/Schools/Index', [
-            'schools' => SchoolResource::collection($schools),
+            'schools' => $schools->through(fn ($item) => SchoolResource::make($item)->resolve()),
             'filters' => $request->only(['search', 'plan', 'status', 'level']),
         ]);
     }

@@ -9,39 +9,39 @@ class SchoolFactory extends Factory
 {
     public function definition(): array
     {
-        $name = $this->faker->company() . ' '
-              . $this->faker->randomElement([
-                    'Institute', 'Academy', 'College',
-                    'School', 'Centro Educativo',
-                ]);
+        $name = $this->faker->company().' '
+              .$this->faker->randomElement([
+                  'Institute', 'Academy', 'College',
+                  'School', 'Centro Educativo',
+              ]);
 
         return [
-            'name'          => $name,
-            'slug'          => Str::slug($name) . '-'
-                             . $this->faker->unique()->randomNumber(4),
-            'cct'           => strtoupper(
+            'name' => $name,
+            'slug' => Str::slug($name).'-'
+                             .$this->faker->unique()->randomNumber(4),
+            'cct' => strtoupper(
                 $this->faker->lexify('??')
-                . $this->faker->numerify('######')
-                . $this->faker->lexify('?')
+                .$this->faker->numerify('######')
+                .$this->faker->lexify('?')
             ),
-            'email'         => $this->faker->companyEmail(),
-            'phone'         => $this->faker->phoneNumber(),
-            'address'       => $this->faker->streetAddress(),
-            'city'          => $this->faker->city(),
-            'state'         => $this->faker->state(),
-            'postal_code'   => $this->faker->postcode(),
+            'email' => $this->faker->companyEmail(),
+            'phone' => $this->faker->phoneNumber(),
+            'address' => $this->faker->streetAddress(),
+            'city' => $this->faker->city(),
+            'state' => $this->faker->state(),
+            'postal_code' => $this->faker->postcode(),
             'director_name' => $this->faker->name(),
             'education_levels' => $this->faker->randomElements(
-                ['primaria','secundaria','preparatoria'],
+                ['primaria', 'secundaria', 'preparatoria'],
                 $this->faker->numberBetween(1, 3)
             ),
-            'plan'          => $this->faker->randomElement([
+            'plan' => $this->faker->randomElement([
                 'basic', 'professional', 'enterprise',
             ]),
-            'max_students'  => $this->faker->randomElement([
+            'max_students' => $this->faker->randomElement([
                 200, 500, 1000, 2000,
             ]),
-            'active'        => true,
+            'active' => true,
         ];
     }
 }

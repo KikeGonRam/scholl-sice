@@ -5,9 +5,9 @@ namespace App\Domain\Finance\Services;
 use App\Models\FeeConcept;
 use App\Models\Invoice;
 use App\Models\Period;
+use App\Models\Scholarship;
 use App\Models\School;
 use App\Models\SchoolYear;
-use App\Models\Scholarship;
 use App\Models\Student;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -32,16 +32,16 @@ class ChargeGeneratorService
         $students = Student::withoutGlobalScopes()
             ->where('school_id', $school->id)
             ->where('status', 'active')
-            ->when($concept->education_levels, fn ($q) =>
-                $q->whereIn('education_level', $concept->education_levels)
+            ->when($concept->education_levels, fn ($q) => $q->whereIn('education_level', $concept->education_levels)
             )
             ->get();
 
         $count = 0;
+        $dueDate = $this->dueDate($concept, $referenceMonth);
 
         DB::transaction(function () use (
             $students, $school, $concept,
-            $schoolYear, $period, $referenceMonth, &$count
+            $schoolYear, $period, $referenceMonth, $dueDate, &$count
         ) {
             foreach ($students as $student) {
                 // Evitar duplicados
@@ -49,62 +49,37 @@ class ChargeGeneratorService
                     ->where('school_id', $school->id)
                     ->where('student_id', $student->id)
                     ->where('fee_concept_id', $concept->id)
-                    ->when($period, fn ($q) =>
-                        $q->where('period_id', $period->id)
+                    ->where('status', '!=', 'cancelled')
+                    ->when($period, fn ($q) => $q->where('period_id', $period->id)
                     )
-                    ->when($referenceMonth, fn ($q) =>
-                        $q->where('reference_month', $referenceMonth)
+                    ->when($referenceMonth, fn ($q) => $q->where('reference_month', $referenceMonth)
                     )
                     ->exists();
 
-                if ($exists) continue;
-
-                // Calcular descuento por beca
-                $scholarship = Scholarship::withoutGlobalScopes()
-                    ->where('student_id', $student->id)
-                    ->where('active', true)
-                    ->where(fn ($q) =>
-                        $q->where('fee_concept_id', $concept->id)
-                          ->orWhereNull('fee_concept_id')
-                    )
-                    ->where('start_date', '<=', today())
-                    ->where(fn ($q) =>
-                        $q->whereNull('end_date')
-                          ->orWhere('end_date', '>=', today())
-                    )
-                    ->first();
-
-                $subtotal       = (float) $concept->amount;
-                $discountAmount = 0.0;
-
-                if ($scholarship) {
-                    $discountAmount = $subtotal
-                        * ($scholarship->discount_percent / 100)
-                        + (float) $scholarship->fixed_discount;
+                if ($exists) {
+                    continue;
                 }
 
-                $total    = max(0, $subtotal - $discountAmount);
-                $dueDate  = Carbon::now()->day($concept->due_day);
-                if ($dueDate->isPast()) {
-                    $dueDate->addMonth();
-                }
+                $subtotal = (float) $concept->amount;
+                $discountAmount = Scholarship::discountFor($student->id, $concept->id, $subtotal);
+                $total = round($subtotal - $discountAmount, 2);
 
                 Invoice::create([
-                    'school_id'       => $school->id,
-                    'student_id'      => $student->id,
-                    'fee_concept_id'  => $concept->id,
-                    'school_year_id'  => $schoolYear->id,
-                    'period_id'       => $period?->id,
-                    'folio'           => $this->folioService
-                                            ->nextInvoiceFolio($school),
-                    'subtotal'        => $subtotal,
+                    'school_id' => $school->id,
+                    'student_id' => $student->id,
+                    'fee_concept_id' => $concept->id,
+                    'school_year_id' => $schoolYear->id,
+                    'period_id' => $period?->id,
+                    'folio' => $this->folioService
+                        ->nextInvoiceFolio($school),
+                    'subtotal' => $subtotal,
                     'discount_amount' => $discountAmount,
-                    'surcharge_amount'=> 0,
-                    'total'           => $total,
-                    'paid_amount'     => 0,
-                    'due_date'        => $dueDate->toDateString(),
-                    'issue_date'      => today()->toDateString(),
-                    'status'          => 'pending',
+                    'surcharge_amount' => 0,
+                    'total' => $total,
+                    'paid_amount' => 0,
+                    'due_date' => $dueDate->toDateString(),
+                    'issue_date' => today()->toDateString(),
+                    'status' => $total > 0 ? 'pending' : 'paid',
                     'reference_month' => $referenceMonth,
                 ]);
 
@@ -116,6 +91,23 @@ class ChargeGeneratorService
     }
 
     /**
+     * Día de pago del mes que se cobra. Si ya pasó, el siguiente mes con esa
+     * fecha por delante, para que un cargo nunca nazca vencido.
+     */
+    private function dueDate(FeeConcept $concept, ?string $referenceMonth): Carbon
+    {
+        $dueDate = ($referenceMonth ? Carbon::parse("{$referenceMonth}-01") : today())
+            ->startOfDay()
+            ->day($concept->due_day);
+
+        if ($dueDate->lt(today())) {
+            $dueDate = today()->day($concept->due_day);
+        }
+
+        return $dueDate->lt(today()) ? $dueDate->addMonthNoOverflow() : $dueDate;
+    }
+
+    /**
      * Marca como vencidas las facturas no pagadas
      * cuya fecha de vencimiento ya paso.
      */
@@ -124,7 +116,7 @@ class ChargeGeneratorService
         return Invoice::withoutGlobalScopes()
             ->where('school_id', $school->id)
             ->whereNotIn('status', ['paid', 'cancelled'])
-            ->where('due_date', '<', today())
+            ->whereDate('due_date', '<', today())
             ->update(['status' => 'overdue']);
     }
 }

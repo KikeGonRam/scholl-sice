@@ -15,14 +15,16 @@ use App\Models\FeeConcept;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Period;
+use App\Models\Scholarship;
 use App\Models\School;
 use App\Models\SchoolYear;
-use App\Models\Scholarship;
 use App\Models\Student;
+use App\Support\InSchool;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FinanceController extends Controller
 {
@@ -36,8 +38,8 @@ class FinanceController extends Controller
             ->paginate(20);
 
         return Inertia::render('School/Finance/Concepts', [
-            'school'   => $school->only('id', 'name', 'slug'),
-            'concepts' => FeeConceptResource::collection($concepts),
+            'school' => $school->only('id', 'name', 'slug'),
+            'concepts' => $concepts->through(fn ($item) => FeeConceptResource::make($item)->resolve()),
             'schoolYears' => SchoolYear::where('school_id', $school->id)
                 ->orderByDesc('start_date')
                 ->get(['id', 'name']),
@@ -50,15 +52,15 @@ class FinanceController extends Controller
     public function storeConcept(Request $request, School $school): RedirectResponse
     {
         $data = $request->validate([
-            'name'              => ['required', 'string', 'max:120'],
-            'code'              => ['nullable', 'string', 'max:20'],
-            'description'       => ['nullable', 'string', 'max:500'],
-            'amount'            => ['required', 'numeric', 'min:0'],
-            'frequency'         => ['required', 'in:monthly,per_period,one_time,annual'],
-            'education_levels'  => ['nullable', 'array'],
-            'is_mandatory'      => ['boolean'],
-            'auto_generate'     => ['boolean'],
-            'due_day'           => ['required', 'integer', 'min:1', 'max:28'],
+            'name' => ['required', 'string', 'max:120'],
+            'code' => ['nullable', 'string', 'max:20'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'amount' => ['required', 'numeric', 'min:0'],
+            'frequency' => ['required', 'in:monthly,per_period,one_time,annual'],
+            'education_levels' => ['nullable', 'array'],
+            'is_mandatory' => ['boolean'],
+            'auto_generate' => ['boolean'],
+            'due_day' => ['required', 'integer', 'min:1', 'max:28'],
             'surcharge_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
@@ -74,12 +76,12 @@ class FinanceController extends Controller
         FeeConcept $concept
     ): RedirectResponse {
         $data = $request->validate([
-            'name'              => ['required', 'string', 'max:120'],
-            'amount'            => ['required', 'numeric', 'min:0'],
-            'frequency'         => ['required', 'in:monthly,per_period,one_time,annual'],
-            'due_day'           => ['required', 'integer', 'min:1', 'max:28'],
+            'name' => ['required', 'string', 'max:120'],
+            'amount' => ['required', 'numeric', 'min:0'],
+            'frequency' => ['required', 'in:monthly,per_period,one_time,annual'],
+            'due_day' => ['required', 'integer', 'min:1', 'max:28'],
             'surcharge_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'active'            => ['boolean'],
+            'active' => ['boolean'],
         ]);
 
         $concept->update($data);
@@ -95,15 +97,15 @@ class FinanceController extends Controller
         ChargeGeneratorService $service
     ): RedirectResponse {
         $request->validate([
-            'fee_concept_id'  => ['required', 'integer', 'exists:fee_concepts,id'],
-            'school_year_id'  => ['required', 'integer', 'exists:school_years,id'],
-            'period_id'       => ['nullable', 'integer', 'exists:periods,id'],
+            'fee_concept_id' => ['required', 'integer', InSchool::exists('fee_concepts')],
+            'school_year_id' => ['required', 'integer', InSchool::exists('school_years')],
+            'period_id' => ['nullable', 'integer', InSchool::exists('periods')],
             'reference_month' => ['nullable', 'string', 'regex:/^\d{4}-\d{2}$/'],
         ]);
 
-        $concept    = FeeConcept::findOrFail($request->fee_concept_id);
+        $concept = FeeConcept::findOrFail($request->fee_concept_id);
         $schoolYear = SchoolYear::findOrFail($request->school_year_id);
-        $period     = $request->period_id
+        $period = $request->period_id
             ? Period::findOrFail($request->period_id)
             : null;
 
@@ -129,23 +131,15 @@ class FinanceController extends Controller
     ): Response {
         $invoices = Invoice::with(['feeConcept', 'payments'])
             ->where('student_id', $student->id)
-            ->when($request->status, fn ($q, $v) =>
-                $q->where('status', $v)
+            ->when($request->status, fn ($q, $v) => $q->where('status', $v)
             )
-            ->when($request->year_id, fn ($q, $v) =>
-                $q->where('school_year_id', $v)
+            ->when($request->year_id, fn ($q, $v) => $q->where('school_year_id', $v)
             )
             ->orderByDesc('due_date')
             ->paginate(15)
             ->withQueryString();
 
-        $totals = Invoice::where('student_id', $student->id)
-            ->selectRaw('
-                SUM(total)       AS total_charged,
-                SUM(paid_amount) AS total_paid,
-                SUM(total - paid_amount) AS total_balance
-            ')
-            ->first();
+        $totals = Invoice::totalsFor($student->id);
 
         $scholarships = Scholarship::with('feeConcept')
             ->where('student_id', $student->id)
@@ -153,19 +147,22 @@ class FinanceController extends Controller
             ->get();
 
         $schoolYears = SchoolYear::orderByDesc('start_date')
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'is_current']);
 
         return Inertia::render('School/Finance/StudentAccount', [
-            'school'       => $school->only('id', 'name', 'slug'),
-            'student'      => $student->only(
+            'concepts' => FeeConcept::where('active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'amount']),
+            'school' => $school->only('id', 'name', 'slug'),
+            'student' => $student->only(
                 'id', 'full_name', 'enrollment_number',
                 'photo_url', 'education_level', 'grade', 'group'
             ),
-            'invoices'     => InvoiceResource::collection($invoices),
-            'totals'       => $totals,
+            'invoices' => $invoices->through(fn ($item) => InvoiceResource::make($item)->resolve()),
+            'totals' => $totals,
             'scholarships' => $scholarships,
-            'schoolYears'  => $schoolYears,
-            'filters'      => $request->only(['status', 'year_id']),
+            'schoolYears' => $schoolYears,
+            'filters' => $request->only(['status', 'year_id']),
         ]);
     }
 
@@ -177,15 +174,15 @@ class FinanceController extends Controller
         CreateInvoiceAction $action
     ): RedirectResponse {
         $data = $request->validate([
-            'student_id'      => ['required', 'integer', 'exists:students,id'],
-            'fee_concept_id'  => ['required', 'integer', 'exists:fee_concepts,id'],
-            'school_year_id'  => ['nullable', 'integer'],
-            'period_id'       => ['nullable', 'integer'],
-            'subtotal'        => ['required', 'numeric', 'min:0'],
-            'surcharge_amount'=> ['nullable', 'numeric', 'min:0'],
-            'due_date'        => ['required', 'date'],
+            'student_id' => ['required', 'integer', InSchool::exists('students')],
+            'fee_concept_id' => ['required', 'integer', InSchool::exists('fee_concepts')],
+            'school_year_id' => ['nullable', 'integer', InSchool::exists('school_years')],
+            'period_id' => ['nullable', 'integer', InSchool::exists('periods')],
+            'subtotal' => ['required', 'numeric', 'min:0'],
+            'surcharge_amount' => ['nullable', 'numeric', 'min:0'],
+            'due_date' => ['required', 'date'],
             'reference_month' => ['nullable', 'string'],
-            'notes'           => ['nullable', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
         $invoice = $action->execute($data, $school);
@@ -203,14 +200,20 @@ class FinanceController extends Controller
         Invoice $invoice,
         RegisterPaymentAction $action
     ): RedirectResponse {
+        abort_if(
+            $invoice->status === 'cancelled',
+            403,
+            'No se puede cobrar un cargo cancelado.'
+        );
+
         $request->validate([
-            'amount'         => ['required', 'numeric', 'min:0.01',
-                                 'max:' . $invoice->balance],
+            'amount' => ['required', 'numeric', 'min:0.01',
+                'max:'.$invoice->balance],
             'payment_method' => ['required',
                 'in:cash,transfer,card,check,other'],
-            'paid_at'        => ['required', 'date'],
-            'reference'      => ['nullable', 'string', 'max:100'],
-            'notes'          => ['nullable', 'string', 'max:500'],
+            'paid_at' => ['required', 'date'],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
         $payment = $action->execute(
@@ -228,6 +231,13 @@ class FinanceController extends Controller
         return back()->with('success',
             "Pago registrado. Recibo: {$payment->receipt_number}"
         );
+    }
+
+    // ── Descargar recibo ─────────────────────────────
+
+    public function receipt(School $school, Payment $payment): StreamedResponse
+    {
+        return GenerateReceiptJob::download($payment);
     }
 
     // ── Cancelar cargo ───────────────────────────────
@@ -255,18 +265,18 @@ class FinanceController extends Controller
         CachedIncomeReportService $reportService
     ): Response {
         $from = $request->from ?? now()->startOfMonth()->toDateString();
-        $to   = $request->to   ?? now()->endOfMonth()->toDateString();
+        $to = $request->to ?? now()->endOfMonth()->toDateString();
 
         $payments = $reportService->payments($school->id, $from, $to);
         $summary = $reportService->summary($school->id, $from, $to);
         $overdue = $reportService->overdueCount($school->id);
 
         return Inertia::render('School/Finance/IncomeReport', [
-            'school'   => $school->only('id', 'name', 'slug'),
-            'payments' => PaymentResource::collection($payments),
-            'summary'  => $summary,
-            'overdue'  => $overdue,
-            'filters'  => compact('from', 'to'),
+            'school' => $school->only('id', 'name', 'slug'),
+            'payments' => $payments->through(fn ($item) => PaymentResource::make($item)->resolve()),
+            'summary' => $summary,
+            'overdue' => $overdue,
+            'filters' => compact('from', 'to'),
         ]);
     }
 }

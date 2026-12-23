@@ -8,9 +8,17 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(RolesAndPermissionsSeeder::class);
+
+        // En producción solo se crean los roles y la cuenta de super-admin.
+        if (app()->isProduction()) {
+            return;
+        }
+
         $seeders = [
-            RolesAndPermissionsSeeder::class,
             DemoSchoolModuleSeeder::class,
+            SchoolRolesSeeder::class,
+            DemoDataSeeder::class,
         ];
 
         if ((bool) env('SEED_MASS_DATA', false)) {

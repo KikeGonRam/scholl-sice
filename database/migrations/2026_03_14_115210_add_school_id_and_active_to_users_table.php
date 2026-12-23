@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->foreignId('school_id')
-                  ->nullable()
-                  ->after('id')
-                  ->constrained('schools')
-                  ->nullOnDelete();
+                ->nullable()
+                ->after('id')
+                ->constrained('schools')
+                ->nullOnDelete();
             $table->boolean('active')->default(true)->after('school_id');
         });
     }

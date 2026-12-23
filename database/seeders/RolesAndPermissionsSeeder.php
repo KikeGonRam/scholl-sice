@@ -5,13 +5,15 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
     public function run(): void
     {
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         $roles = [
             'super-admin',
@@ -30,22 +32,28 @@ class RolesAndPermissionsSeeder extends Seeder
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
 
-        // Crear super admin por defecto
+        // En producción nunca se usa una contraseña conocida: la de config/sice.php o una al azar.
+        $email = config('sice.admin.email');
+        $password = config('sice.admin.password')
+            ?: (app()->isProduction() ? Str::password(20) : 'password');
+
         $superAdmin = User::firstOrCreate(
-            ['email' => 'admin@sice.test'],
+            ['email' => $email],
             [
-                'name'              => 'Super Administrador',
-                'password'          => Hash::make('password'),
+                'name' => 'Super Administrador',
+                'password' => Hash::make($password),
                 'email_verified_at' => now(),
-                'school_id'         => null,
-                'active'            => true,
+                'school_id' => null,
+                'active' => true,
             ]
         );
 
         $superAdmin->assignRole('super-admin');
 
-        $this->command->info('✅ Roles creados y super admin listo.');
-        $this->command->info('   Email: admin@sice.test');
-        $this->command->info('   Password: password');
+        $this->command?->info("Roles listos. Super administrador: {$email}");
+
+        if ($superAdmin->wasRecentlyCreated && ! config('sice.admin.password')) {
+            $this->command?->warn("Contraseña inicial (cámbiala al entrar): {$password}");
+        }
     }
 }

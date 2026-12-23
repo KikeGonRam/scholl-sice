@@ -63,7 +63,7 @@ class Group extends Model
 
     public function getDisplayNameAttribute(): string
     {
-        $base = trim(($this->grade ? $this->grade . ' ' : '') . $this->name);
+        $base = trim(($this->grade ? $this->grade.' ' : '').$this->name);
 
         return $base === '' ? (string) $this->id : $base;
     }

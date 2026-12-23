@@ -4,7 +4,6 @@ namespace App\Domain\School\Actions;
 
 use App\Http\Requests\StoreSchoolRequest;
 use App\Models\School;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class CreateSchoolAction

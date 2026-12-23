@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -38,8 +39,8 @@ class School extends Model
     {
         return [
             'education_levels' => 'array',
-            'settings'         => 'array',
-            'active'           => 'boolean',
+            'settings' => 'array',
+            'active' => 'boolean',
         ];
     }
 
@@ -72,9 +73,19 @@ class School extends Model
         return $this->hasMany(Teacher::class);
     }
 
+    public function gradingConfig(): HasOne
+    {
+        return $this->hasOne(GradingConfig::class);
+    }
+
+    public function gradeRubrics(): HasMany
+    {
+        return $this->hasMany(GradeRubric::class);
+    }
+
     public function getLogoUrlAttribute(): ?string
     {
-        return $this->logo ? asset('storage/' . $this->logo) : null;
+        return $this->logo ? asset('storage/'.$this->logo) : null;
     }
 
     public function getRouteKeyName(): string

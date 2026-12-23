@@ -10,14 +10,14 @@ class ToggleStudentStatusAction
     {
         if ($student->status === 'active') {
             $student->update([
-                'status'            => 'withdrawn',
-                'withdrawal_date'   => now()->toDateString(),
+                'status' => 'withdrawn',
+                'withdrawal_date' => now()->toDateString(),
                 'withdrawal_reason' => $reason,
             ]);
         } else {
             $student->update([
-                'status'            => 'active',
-                'withdrawal_date'   => null,
+                'status' => 'active',
+                'withdrawal_date' => null,
                 'withdrawal_reason' => null,
             ]);
         }

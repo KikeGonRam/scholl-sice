@@ -34,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
             $key = $request->user()?->id ?: $request->ip();
 
             return [
-                Limit::perMinute(30)->by('reports:' . $key),
+                Limit::perMinute(30)->by('reports:'.$key),
             ];
         });
 
@@ -42,7 +42,7 @@ class AppServiceProvider extends ServiceProvider
             $key = $request->user()?->id ?: $request->ip();
 
             return [
-                Limit::perMinute(10)->by('exports:' . $key),
+                Limit::perMinute(10)->by('exports:'.$key),
             ];
         });
 

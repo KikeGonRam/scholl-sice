@@ -60,7 +60,7 @@ class RedirectBasedOnRole
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -102,14 +102,14 @@ class RedirectBasedOnRole
             return $this->redirectSchoolUser($user->school_id, 'school.dashboard');
         }
 
-        return redirect()->route('profile.edit')
+        return redirect()->route('profile.show')
             ->with('error', 'Tu usuario no tiene un perfil/rol asignado. Contacta al administrador.');
     }
 
     private function redirectSchoolUser(?int $schoolId, string $targetDashboard, ?string $currentRole = null): Response
     {
         if (! $schoolId) {
-            return redirect()->route('profile.edit')
+            return redirect()->route('profile.show')
                 ->with('error', 'Tu usuario no tiene una escuela asignada. Contacta al administrador.');
         }
 
@@ -119,7 +119,7 @@ class RedirectBasedOnRole
             ->first();
 
         if (! $school) {
-            return redirect()->route('profile.edit')
+            return redirect()->route('profile.show')
                 ->with('error', 'Tu escuela está inactiva o no fue encontrada.');
         }
 
@@ -127,7 +127,7 @@ class RedirectBasedOnRole
         // El parámetro {school} se resuelve usando el slug (getRouteKeyName)
         // Pasamos el objeto school directamente, Laravel usará el slug automáticamente
         $parameters = $school;
-        
+
         // Si tenemos un rol específico, intentar redirigir al dashboard específico
         if ($currentRole && isset(self::SCHOOL_ROLE_SPECIFIC[$currentRole])) {
             $specificDashboard = self::SCHOOL_ROLE_SPECIFIC[$currentRole];
@@ -135,7 +135,7 @@ class RedirectBasedOnRole
                 return redirect()->route($specificDashboard, $parameters);
             }
         }
-        
+
         // Fallback al dashboard genérico de escuela
         if (Route::has($targetDashboard)) {
             return redirect()->route($targetDashboard, $parameters);

@@ -14,14 +14,14 @@ class GradeFactory extends Factory
         $score = $this->faker->randomFloat(1, 4, 10);
 
         return [
-            'school_id'        => 1,
-            'student_id'       => Student::factory(),
+            'school_id' => 1,
+            'student_id' => Student::factory(),
             'group_subject_id' => GroupSubject::factory(),
-            'period_id'        => Period::factory(),
-            'final_score'      => $score,
-            'is_approved'      => $score >= 6,
-            'rubric_scores'    => [],
-            'is_locked'        => false,
+            'period_id' => Period::factory(),
+            'final_score' => $score,
+            'is_approved' => $score >= 6,
+            'rubric_scores' => [],
+            'is_locked' => false,
         ];
     }
 }

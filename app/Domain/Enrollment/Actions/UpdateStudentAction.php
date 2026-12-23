@@ -25,10 +25,10 @@ class UpdateStudentAction
         foreach (['birth_certificate', 'curp_document'] as $docKey) {
             if ($request->hasFile($docKey)) {
                 if (! empty($documents[$docKey])) {
-                    Storage::disk('public')->delete($documents[$docKey]);
+                    Storage::disk('local')->delete($documents[$docKey]);
                 }
                 $documents[$docKey] = $request->file($docKey)
-                    ->store("schools/{$student->school_id}/students/documents", 'public');
+                    ->store("schools/{$student->school_id}/students/documents", 'local');
             }
         }
         $data['documents'] = $documents;

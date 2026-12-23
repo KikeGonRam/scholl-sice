@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\SchoolRoles;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,9 +10,7 @@ class StoreSubjectRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasAnyRole([
-            'school-admin', 'coordinator',
-        ]);
+        return $this->user()->hasAnyRole(SchoolRoles::PLANNING);
     }
 
     public function rules(): array
@@ -19,19 +18,19 @@ class StoreSubjectRequest extends FormRequest
         $schoolId = app('current.school')?->id;
 
         return [
-            'name'            => [
+            'name' => [
                 'required', 'string', 'max:120',
                 Rule::unique('subjects', 'name')->where('school_id', $schoolId),
             ],
-            'code'            => [
+            'code' => [
                 'nullable', 'string', 'max:30',
                 Rule::unique('subjects', 'code')->where('school_id', $schoolId),
             ],
             'education_level' => ['nullable', Rule::in([
                 'preescolar', 'primaria', 'secundaria', 'preparatoria', 'universidad',
             ])],
-            'weekly_hours'    => ['required', 'integer', 'min:1', 'max:20'],
-            'description'     => ['nullable', 'string', 'max:1000'],
+            'weekly_hours' => ['required', 'integer', 'min:1', 'max:20'],
+            'description' => ['nullable', 'string', 'max:1000'],
         ];
     }
 }

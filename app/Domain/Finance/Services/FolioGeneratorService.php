@@ -10,8 +10,8 @@ class FolioGeneratorService
 {
     public function nextInvoiceFolio(School $school): string
     {
-        $prefix = 'F' . date('Y');
-        $last   = Invoice::withoutGlobalScopes()
+        $prefix = 'F'.date('Y');
+        $last = Invoice::withoutGlobalScopes()
             ->where('school_id', $school->id)
             ->where('folio', 'like', "{$prefix}-%")
             ->orderByDesc('folio')
@@ -26,8 +26,8 @@ class FolioGeneratorService
 
     public function nextReceiptNumber(School $school): string
     {
-        $prefix = 'R' . date('Y');
-        $last   = Payment::withoutGlobalScopes()
+        $prefix = 'R'.date('Y');
+        $last = Payment::withoutGlobalScopes()
             ->where('school_id', $school->id)
             ->where('receipt_number', 'like', "{$prefix}-%")
             ->orderByDesc('receipt_number')

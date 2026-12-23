@@ -20,9 +20,15 @@ class Payment extends Model
     protected function casts(): array
     {
         return [
-            'amount'  => 'decimal:2',
+            'amount' => 'decimal:2',
             'paid_at' => 'date',
         ];
+    }
+
+    /** Ruta del recibo en el disco privado (contiene datos personales). */
+    public function receiptPath(): string
+    {
+        return "schools/{$this->school_id}/receipts/{$this->receipt_number}.pdf";
     }
 
     public function invoice(): BelongsTo

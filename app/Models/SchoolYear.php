@@ -29,9 +29,9 @@ class SchoolYear extends Model
     protected function casts(): array
     {
         return [
-            'start_date'    => 'date',
-            'end_date'      => 'date',
-            'is_current'    => 'boolean',
+            'start_date' => 'date',
+            'end_date' => 'date',
+            'is_current' => 'boolean',
             'grades_locked' => 'boolean',
             'periods_count' => 'integer',
         ];

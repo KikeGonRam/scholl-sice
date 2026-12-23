@@ -13,7 +13,7 @@ class SchoolRolesSeeder extends Seeder
 {
     /**
      * Seed usuarios de prueba para cada rol de escuela.
-     * 
+     *
      * NOTA: Requiere que exista al menos una escuela en la base de datos.
      * Ejecutar después de DemoSchoolModuleSeeder.
      */
@@ -22,8 +22,9 @@ class SchoolRolesSeeder extends Seeder
         // Obtener la escuela demo
         $school = School::where('slug', 'escuela-demo')->first();
 
-        if (!$school) {
+        if (! $school) {
             $this->command->warn('⚠️  No se encontró la escuela "escuela-demo". Ejecuta primero DemoSchoolModuleSeeder.');
+
             return;
         }
 

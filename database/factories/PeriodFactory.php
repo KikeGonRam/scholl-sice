@@ -14,7 +14,7 @@ class PeriodFactory extends Factory
         return [
             'school_year_id' => $year->id,
             'school_id' => $year->school_id,
-            'name' => 'Periodo ' . $this->faker->numberBetween(1, 6),
+            'name' => 'Periodo '.$this->faker->numberBetween(1, 6),
             'number' => $this->faker->numberBetween(1, 6),
             'start_date' => now()->subDays(20)->toDateString(),
             'end_date' => now()->addDays(20)->toDateString(),

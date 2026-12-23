@@ -24,11 +24,9 @@ class GroupController extends Controller
         $groups = Group::query()
             ->with(['schoolYear', 'tutorTeacher'])
             ->withCount(['students', 'subjects'])
-            ->when($request->search, fn ($q, $s) =>
-                $q->where(fn ($q2) =>
-                    $q2->where('name', 'like', "%{$s}%")
-                        ->orWhere('grade', 'like', "%{$s}%")
-                )
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($q2) => $q2->where('name', 'like', "%{$s}%")
+                ->orWhere('grade', 'like', "%{$s}%")
+            )
             )
             ->when($request->status, fn ($q, $v) => $q->where('status', $v))
             ->when($request->level, fn ($q, $v) => $q->where('education_level', $v))
@@ -37,11 +35,11 @@ class GroupController extends Controller
             ->withQueryString();
 
         return Inertia::render('School/Groups/Index', [
-            'school'   => $school->only('id', 'name', 'slug', 'logo_url'),
-            'groups'   => GroupResource::collection($groups),
-            'filters'  => $request->only(['search', 'status', 'level']),
-            'stats'    => [
-                'total'  => Group::count(),
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'groups' => $groups->through(fn ($item) => GroupResource::make($item)->resolve()),
+            'filters' => $request->only(['search', 'status', 'level']),
+            'stats' => [
+                'total' => Group::count(),
                 'active' => Group::where('status', 'active')->count(),
             ],
         ]);
@@ -50,14 +48,14 @@ class GroupController extends Controller
     public function create(School $school): Response
     {
         return Inertia::render('School/Groups/Create', [
-            'school'       => $school->only('id', 'name', 'slug'),
+            'school' => $school->only('id', 'name', 'slug'),
             'school_years' => SchoolYear::select('id', 'name')
-                                ->orderByDesc('start_date')
-                                ->get(),
-            'teachers'     => Teacher::active()
-                                ->orderBy('first_name')
-                                ->orderBy('last_name')
-                                ->get(['id', 'first_name', 'last_name']),
+                ->orderByDesc('start_date')
+                ->get(),
+            'teachers' => Teacher::active()
+                ->orderBy('first_name')
+                ->orderBy('last_name')
+                ->get(['id', 'first_name', 'last_name']),
         ]);
     }
 
@@ -65,8 +63,7 @@ class GroupController extends Controller
         StoreGroupRequest $request,
         School $school,
         CreateGroupAction $action
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $group = $action->execute($request, $school);
 
         return redirect()
@@ -81,22 +78,22 @@ class GroupController extends Controller
 
         return Inertia::render('School/Groups/Show', [
             'school' => $school->only('id', 'name', 'slug', 'logo_url'),
-            'group'  => new GroupResource($group),
+            'group' => new GroupResource($group),
         ]);
     }
 
     public function edit(School $school, Group $group): Response
     {
         return Inertia::render('School/Groups/Edit', [
-            'school'       => $school->only('id', 'name', 'slug'),
-            'group'        => new GroupResource($group->load(['schoolYear', 'tutorTeacher'])),
+            'school' => $school->only('id', 'name', 'slug'),
+            'group' => new GroupResource($group->load(['schoolYear', 'tutorTeacher'])),
             'school_years' => SchoolYear::select('id', 'name')
-                                ->orderByDesc('start_date')
-                                ->get(),
-            'teachers'     => Teacher::active()
-                                ->orderBy('first_name')
-                                ->orderBy('last_name')
-                                ->get(['id', 'first_name', 'last_name']),
+                ->orderByDesc('start_date')
+                ->get(),
+            'teachers' => Teacher::active()
+                ->orderBy('first_name')
+                ->orderBy('last_name')
+                ->get(['id', 'first_name', 'last_name']),
         ]);
     }
 
@@ -105,8 +102,7 @@ class GroupController extends Controller
         School $school,
         Group $group,
         UpdateGroupAction $action
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $updated = $action->execute($request, $group);
 
         return redirect()

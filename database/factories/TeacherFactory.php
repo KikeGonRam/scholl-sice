@@ -14,8 +14,8 @@ class TeacherFactory extends Factory
             'user_id' => null,
             'first_name' => $this->faker->firstName(),
             'last_name' => $this->faker->lastName(),
-            'specialty' => $this->faker->randomElement(['Matemáticas','Español','Ciencias']),
-            'contract_type' => $this->faker->randomElement(['base','interino','hora-clase']),
+            'specialty' => $this->faker->randomElement(['Matemáticas', 'Español', 'Ciencias']),
+            'contract_type' => $this->faker->randomElement(['base', 'interino', 'hora-clase']),
             'education_levels' => ['secundaria'],
             'status' => 'active',
         ];

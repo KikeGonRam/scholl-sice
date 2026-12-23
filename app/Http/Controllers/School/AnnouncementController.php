@@ -9,6 +9,7 @@ use App\Models\School;
 use App\Models\SchoolYear;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -16,7 +17,7 @@ use Inertia\Response;
 class AnnouncementController extends Controller
 {
     /**
-     * Listar anuncios
+     * Listar comunicados
      */
     public function index(
         School $school,
@@ -24,13 +25,12 @@ class AnnouncementController extends Controller
     ): Response {
         $announcements = Announcement::query()
             ->with('author')
+            ->withCount('reads')
             ->where('school_id', $school->id)
             ->when($request->type, fn ($q, $v) => $q->where('type', $v))
-            ->when($request->search, fn ($q, $s) =>
-                $q->where(fn ($q2) =>
-                    $q2->where('title', 'like', "%{$s}%")
-                        ->orWhere('content', 'like', "%{$s}%")
-                )
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($q2) => $q2->where('title', 'like', "%{$s}%")
+                ->orWhere('content', 'like', "%{$s}%")
+            )
             )
             ->orderByDesc('is_pinned')
             ->orderByDesc('published_at')
@@ -38,10 +38,10 @@ class AnnouncementController extends Controller
             ->withQueryString();
 
         return Inertia::render('School/Announcements/Index', [
-            'school'        => $school->only('id', 'name', 'slug', 'logo_url'),
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
             'announcements' => $announcements,
-            'filters'       => $request->only(['type', 'search']),
-            'types'         => [
+            'filters' => $request->only(['type', 'search']),
+            'types' => [
                 'general' => 'General',
                 'academic' => 'Académico',
                 'administrative' => 'Administrativo',
@@ -66,10 +66,10 @@ class AnnouncementController extends Controller
         $schoolYear = SchoolYear::current()->first();
 
         return Inertia::render('School/Announcements/Create', [
-            'school'     => $school->only('id', 'name', 'slug', 'logo_url'),
-            'groups'     => $groups,
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'groups' => $groups,
             'schoolYear' => $schoolYear,
-            'types'      => [
+            'types' => [
                 'general' => 'General',
                 'academic' => 'Académico',
                 'administrative' => 'Administrativo',
@@ -87,7 +87,7 @@ class AnnouncementController extends Controller
     }
 
     /**
-     * Guardar anuncio
+     * Guardar comunicado
      */
     public function store(
         Request $request,
@@ -117,26 +117,25 @@ class AnnouncementController extends Controller
             'is_pinned' => $validated['is_pinned'] ?? false,
             'is_active' => true,
             'published_at' => $validated['published_at'] ?? now(),
-            'expires_at' => $validated['expires_at'] ?? null,
+            'expires_at' => $this->endOfDay($validated['expires_at'] ?? null),
         ]);
 
         return redirect()
             ->route('school.announcements.index', $school)
-            ->with('success', 'Anuncio publicado correctamente.');
+            ->with('success', 'Comunicado publicado correctamente.');
     }
 
     /**
-     * Mostrar anuncio
+     * Mostrar comunicado
      */
     public function show(
         School $school,
         Announcement $announcement
     ): Response {
-        $announcement->load('author');
-        $announcement->incrementViews();
+        $announcement->load('author')->loadCount('reads');
 
         return Inertia::render('School/Announcements/Show', [
-            'school'      => $school->only('id', 'name', 'slug', 'logo_url'),
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
             'announcement' => $announcement,
         ]);
     }
@@ -156,10 +155,10 @@ class AnnouncementController extends Controller
             ->get(['id', 'name', 'grade', 'education_level']);
 
         return Inertia::render('School/Announcements/Edit', [
-            'school'       => $school->only('id', 'name', 'slug', 'logo_url'),
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
             'announcement' => $announcement->load('author'),
-            'groups'       => $groups,
-            'types'        => [
+            'groups' => $groups,
+            'types' => [
                 'general' => 'General',
                 'academic' => 'Académico',
                 'administrative' => 'Administrativo',
@@ -177,7 +176,7 @@ class AnnouncementController extends Controller
     }
 
     /**
-     * Actualizar anuncio
+     * Actualizar comunicado
      */
     public function update(
         Request $request,
@@ -206,17 +205,17 @@ class AnnouncementController extends Controller
             'group_ids' => $validated['group_ids'] ?? null,
             'is_pinned' => $validated['is_pinned'] ?? false,
             'is_active' => $validated['is_active'] ?? true,
-            'published_at' => $validated['published_at'] ? now() : $announcement->published_at,
-            'expires_at' => $validated['expires_at'] ?? null,
+            'published_at' => $validated['published_at'] ?? $announcement->published_at,
+            'expires_at' => $this->endOfDay($validated['expires_at'] ?? null),
         ]);
 
         return redirect()
             ->route('school.announcements.index', $school)
-            ->with('success', 'Anuncio actualizado.');
+            ->with('success', 'Comunicado actualizado.');
     }
 
     /**
-     * Eliminar anuncio
+     * Eliminar comunicado
      */
     public function destroy(
         School $school,
@@ -226,7 +225,7 @@ class AnnouncementController extends Controller
 
         return redirect()
             ->route('school.announcements.index', $school)
-            ->with('success', 'Anuncio eliminado.');
+            ->with('success', 'Comunicado eliminado.');
     }
 
     /**
@@ -236,8 +235,14 @@ class AnnouncementController extends Controller
         School $school,
         Announcement $announcement
     ): RedirectResponse {
-        $announcement->update(['is_pinned' => !$announcement->is_pinned]);
+        $announcement->update(['is_pinned' => ! $announcement->is_pinned]);
 
-        return back()->with('success', 'Anuncio ' . ($announcement->is_pinned ? 'fijado' : 'desfijado') . ' correctamente.');
+        return back()->with('success', 'Comunicado '.($announcement->is_pinned ? 'fijado' : 'desfijado').' correctamente.');
+    }
+
+    /** El formulario pide solo el día: el aviso se ve hasta que ese día termina. */
+    private function endOfDay(?string $date): ?Carbon
+    {
+        return $date ? Carbon::parse($date)->endOfDay() : null;
     }
 }

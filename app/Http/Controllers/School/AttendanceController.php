@@ -10,6 +10,8 @@ use App\Models\Period;
 use App\Models\School;
 use App\Models\SchoolYear;
 use App\Models\Student;
+use App\Support\InSchool;
+use App\Support\SchoolRoles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,10 +29,12 @@ class AttendanceController extends Controller
         Request $request
     ): Response {
         $schoolYear = SchoolYear::current()->first();
-        
+
         $groups = Group::query()
             ->where('school_id', $school->id)
             ->when($schoolYear, fn ($q) => $q->where('school_year_id', $schoolYear->id))
+            ->when(SchoolRoles::isOnlyTeacher($request->user()), fn ($q) => $q
+                ->whereHas('groupSubjects', fn ($gs) => $gs->forUser($request->user())))
             ->where('status', 'active')
             ->orderBy('grade')
             ->orderBy('name')
@@ -42,9 +46,8 @@ class AttendanceController extends Controller
 
         if ($request->group_id) {
             $group = Group::find($request->group_id);
-            
+
             $students = Student::query()
-                ->with('user')
                 ->whereHas('groups', fn ($q) => $q->where('group_id', $request->group_id))
                 ->where('status', 'active')
                 ->orderBy('last_name')
@@ -57,42 +60,37 @@ class AttendanceController extends Controller
                 ->get();
 
             // Estadísticas de asistencia por alumno
-            $attendanceStats = $students->map(function ($student) use ($school, $request) {
-                $totalDays = Attendance::where('student_id', $student->id)
-                    ->where('school_id', $school->id)
-                    ->distinct('date')
-                    ->count('date');
+            $counts = Attendance::query()
+                ->whereIn('student_id', $students->pluck('id'))
+                ->selectRaw('student_id, status, COUNT(*) as total')
+                ->groupBy('student_id', 'status')
+                ->get()
+                ->groupBy('student_id');
 
-                $absences = Attendance::where('student_id', $student->id)
-                    ->where('school_id', $school->id)
-                    ->whereIn('status', ['absent', 'late', 'justified'])
-                    ->count();
-
-                $attendance = Attendance::where('student_id', $student->id)
-                    ->where('school_id', $school->id)
-                    ->where('status', 'present')
-                    ->count();
-
-                $percent = $totalDays > 0 ? round(($attendance / $totalDays) * 100, 2) : 100;
+            $attendanceStats = $students->map(function (Student $student) use ($counts) {
+                $byStatus = $counts->get($student->id, collect())->pluck('total', 'status');
+                $total = (int) $byStatus->sum();
 
                 return [
                     'student_id' => $student->id,
                     'student_name' => $student->full_name,
-                    'total_days' => $totalDays,
-                    'present' => $attendance,
-                    'absent' => $absences,
-                    'percent' => $percent,
+                    'total_days' => $total,
+                    'present' => (int) $byStatus->get('present', 0),
+                    'absent' => (int) $byStatus->get('absent', 0),
+                    'percent' => $total > 0
+                        ? round($byStatus->get('present', 0) / $total * 100, 1)
+                        : 100,
                 ];
             });
         }
 
         return Inertia::render('School/Attendance/Index', [
-            'school'         => $school->only('id', 'name', 'slug', 'logo_url'),
-            'groups'         => $groups,
-            'students'       => $students,
-            'periods'        => $periods,
-            'attendanceStats'=> $attendanceStats,
-            'selectedGroup'  => $request->group_id ? (int) $request->group_id : null,
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'groups' => $groups,
+            'students' => $students,
+            'periods' => $periods,
+            'attendanceStats' => $attendanceStats,
+            'selectedGroup' => $request->group_id ? (int) $request->group_id : null,
         ]);
     }
 
@@ -104,10 +102,10 @@ class AttendanceController extends Controller
         Request $request
     ): Response {
         $groupSubject = GroupSubject::with(['group.schoolYear', 'subject', 'teacher'])
+            ->forUser($request->user())
             ->findOrFail($request->group_subject_id);
 
         $students = Student::query()
-            ->with('user')
             ->whereHas('groups', fn ($q) => $q->where('group_id', $groupSubject->group_id))
             ->where('status', 'active')
             ->orderBy('last_name')
@@ -125,18 +123,21 @@ class AttendanceController extends Controller
         // Cargar asistencias existentes
         $existingAttendance = Attendance::query()
             ->where('group_subject_id', $groupSubject->id)
-            ->where('date', $selectedDate->toDateString())
+            ->whereDate('date', $selectedDate)
             ->get()
             ->keyBy('student_id');
 
         return Inertia::render('School/Attendance/Edit', [
-            'school'         => $school->only('id', 'name', 'slug', 'logo_url'),
-            'groupSubject'   => $groupSubject,
-            'students'       => $students,
-            'periods'        => $periods,
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'groupSubject' => $groupSubject,
+            'students' => $students,
+            'periods' => $periods,
             'existingAttendance' => $existingAttendance,
-            'selectedDate'   => $selectedDate->toDateString(),
-            'selectedPeriod' => $request->period_id ? (int) $request->period_id : null,
+            'selectedDate' => $selectedDate->toDateString(),
+            // Sin periodo elegido se usa el que incluye la fecha.
+            'selectedPeriod' => $request->period_id
+                ? (int) $request->period_id
+                : $periods->first(fn (Period $p) => $selectedDate->between($p->start_date, $p->end_date))?->id,
         ]);
     }
 
@@ -148,17 +149,18 @@ class AttendanceController extends Controller
         School $school
     ): RedirectResponse {
         $validated = $request->validate([
-            'group_subject_id' => 'required|exists:group_subject,id',
-            'period_id' => 'nullable|exists:periods,id',
+            'group_subject_id' => ['required', InSchool::exists('group_subject')],
+            'period_id' => ['nullable', InSchool::exists('periods')],
             'date' => 'required|date',
             'attendance' => 'required|array',
-            'attendance.*.student_id' => 'required|exists:students,id',
+            'attendance.*.student_id' => ['required', InSchool::exists('students')],
             'attendance.*.status' => 'required|in:present,absent,late,justified',
             'attendance.*.notes' => 'nullable|string|max:500',
         ]);
 
-        $groupSubject = GroupSubject::findOrFail($validated['group_subject_id']);
-        $attendanceDate = Carbon::parse($validated['date']);
+        $groupSubject = GroupSubject::forUser($request->user())->findOrFail($validated['group_subject_id']);
+        $this->abortUnlessEnrolled($groupSubject->group_id, $validated['attendance']);
+        $attendanceDate = Carbon::parse($validated['date'])->startOfDay();
 
         // Verificar que la fecha no sea futura
         if ($attendanceDate->isFuture()) {
@@ -172,7 +174,7 @@ class AttendanceController extends Controller
                         'school_id' => $school->id,
                         'student_id' => $attendanceData['student_id'],
                         'group_subject_id' => $groupSubject->id,
-                        'date' => $attendanceDate->toDateString(),
+                        'date' => $attendanceDate,
                     ],
                     [
                         'group_id' => $groupSubject->group_id,
@@ -195,16 +197,25 @@ class AttendanceController extends Controller
         School $school
     ): RedirectResponse {
         $validated = $request->validate([
-            'group_id' => 'required|exists:groups,id',
+            'group_id' => ['required', InSchool::exists('groups')],
             'date' => 'required|date',
             'attendance' => 'required|array',
-            'attendance.*.student_id' => 'required|exists:students,id',
+            'attendance.*.student_id' => ['required', InSchool::exists('students')],
             'attendance.*.status' => 'required|in:present,absent,late,justified',
             'attendance.*.notes' => 'nullable|string|max:500',
         ]);
 
         $group = Group::findOrFail($validated['group_id']);
-        $attendanceDate = Carbon::parse($validated['date']);
+
+        // Un docente solo pasa lista en los grupos donde da clase.
+        abort_if(
+            SchoolRoles::isOnlyTeacher($request->user())
+            && ! $group->groupSubjects()->forUser($request->user())->exists(),
+            404
+        );
+
+        $this->abortUnlessEnrolled($group->id, $validated['attendance']);
+        $attendanceDate = Carbon::parse($validated['date'])->startOfDay();
 
         if ($attendanceDate->isFuture()) {
             return back()->with('error', 'No se puede registrar asistencia para una fecha futura.');
@@ -217,7 +228,9 @@ class AttendanceController extends Controller
                         'school_id' => $school->id,
                         'student_id' => $attendanceData['student_id'],
                         'group_id' => $group->id,
-                        'date' => $attendanceDate->toDateString(),
+                        // Lista general del día; no pisa la de cada materia.
+                        'group_subject_id' => null,
+                        'date' => $attendanceDate,
                     ],
                     [
                         'status' => $attendanceData['status'],
@@ -238,26 +251,28 @@ class AttendanceController extends Controller
         Request $request
     ): RedirectResponse {
         $validated = $request->validate([
-            'student_id' => 'required|exists:students,id',
+            'student_id' => ['required', InSchool::exists('students')],
             'date' => 'required|date',
-            'group_subject_id' => 'nullable|exists:group_subject,id',
+            'group_id' => ['nullable', InSchool::exists('groups')],
+            'group_subject_id' => ['nullable', InSchool::exists('group_subject')],
             'notes' => 'required|string|max:500',
         ]);
 
         $attendance = Attendance::query()
             ->where('student_id', $validated['student_id'])
-            ->where('date', $validated['date'])
-            ->when($validated['group_subject_id'], fn ($q) => 
-                $q->where('group_subject_id', $validated['group_subject_id'])
+            ->whereDate('date', $validated['date'])
+            ->when($validated['group_subject_id'] ?? null, fn ($q) => $q->where('group_subject_id', $validated['group_subject_id'])
             )
             ->first();
 
-        if (!$attendance) {
+        if (! $attendance) {
             // Crear registro de inasistencia justificada
             Attendance::create([
                 'school_id' => $school->id,
                 'student_id' => $validated['student_id'],
-                'group_id' => $request->group_id,
+                'group_id' => $validated['group_id']
+                    ?? GroupSubject::find($validated['group_subject_id'] ?? null)?->group_id
+                    ?? Student::findOrFail($validated['student_id'])->groups()->latest('groups.id')->value('groups.id'),
                 'group_subject_id' => $validated['group_subject_id'] ?? null,
                 'date' => $validated['date'],
                 'status' => 'justified',
@@ -283,14 +298,11 @@ class AttendanceController extends Controller
     ): Response {
         $schoolYear = SchoolYear::current()->first();
 
-        $student->load(['user', 'guardians']);
-
         $attendances = Attendance::query()
             ->with(['group', 'groupSubject.subject', 'period'])
             ->where('student_id', $student->id)
             ->where('school_id', $school->id)
-            ->when($schoolYear, fn ($q) => 
-                $q->whereHas('period', fn ($q2) => $q2->where('school_year_id', $schoolYear->id))
+            ->when($schoolYear, fn ($q) => $q->whereHas('period', fn ($q2) => $q2->where('school_year_id', $schoolYear->id))
             )
             ->orderByDesc('date')
             ->get();
@@ -331,12 +343,12 @@ class AttendanceController extends Controller
         });
 
         return Inertia::render('School/Attendance/Report', [
-            'school'        => $school->only('id', 'name', 'slug', 'logo_url'),
-            'student'       => $student,
-            'attendances'   => $attendances,
-            'periods'       => $periods,
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'student' => $student,
+            'attendances' => $attendances,
+            'periods' => $periods,
             'statsByPeriod' => $statsByPeriod,
-            'schoolYear'    => $schoolYear,
+            'schoolYear' => $schoolYear,
         ]);
     }
 }

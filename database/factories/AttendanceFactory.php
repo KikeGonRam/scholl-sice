@@ -12,16 +12,16 @@ class AttendanceFactory extends Factory
     public function definition(): array
     {
         return [
-            'school_id'  => 1,
+            'school_id' => 1,
             'student_id' => Student::factory(),
-            'group_id'   => Group::factory(),
-            'period_id'  => Period::factory(),
-            'date'       => $this->faker->dateTimeBetween(
+            'group_id' => Group::factory(),
+            'period_id' => Period::factory(),
+            'date' => $this->faker->dateTimeBetween(
                 '-6 months', 'now'
             )->format('Y-m-d'),
-            'status'     => $this->faker->randomElement([
-                'present','present','present',
-                'present','absent','late','justified',
+            'status' => $this->faker->randomElement([
+                'present', 'present', 'present',
+                'present', 'absent', 'late', 'justified',
             ]),
         ];
     }

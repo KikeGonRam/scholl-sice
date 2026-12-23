@@ -21,11 +21,9 @@ class SubjectController extends Controller
     {
         $subjects = Subject::query()
             ->withCount(['teachers', 'groups'])
-            ->when($request->search, fn ($q, $s) =>
-                $q->where(fn ($q2) =>
-                    $q2->where('name', 'like', "%{$s}%")
-                        ->orWhere('code', 'like', "%{$s}%")
-                )
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($q2) => $q2->where('name', 'like', "%{$s}%")
+                ->orWhere('code', 'like', "%{$s}%")
+            )
             )
             ->when($request->status, fn ($q, $v) => $q->where('status', $v))
             ->when($request->level, fn ($q, $v) => $q->where('education_level', $v))
@@ -34,11 +32,11 @@ class SubjectController extends Controller
             ->withQueryString();
 
         return Inertia::render('School/Subjects/Index', [
-            'school'   => $school->only('id', 'name', 'slug', 'logo_url'),
-            'subjects' => SubjectResource::collection($subjects),
-            'filters'  => $request->only(['search', 'status', 'level']),
-            'stats'    => [
-                'total'  => Subject::count(),
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'subjects' => $subjects->through(fn ($item) => SubjectResource::make($item)->resolve()),
+            'filters' => $request->only(['search', 'status', 'level']),
+            'stats' => [
+                'total' => Subject::count(),
                 'active' => Subject::where('status', 'active')->count(),
             ],
         ]);
@@ -55,8 +53,7 @@ class SubjectController extends Controller
         StoreSubjectRequest $request,
         School $school,
         CreateSubjectAction $action
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $subject = $action->execute($request, $school);
 
         return redirect()
@@ -69,7 +66,7 @@ class SubjectController extends Controller
         $subject->loadCount(['teachers', 'groups']);
 
         return Inertia::render('School/Subjects/Show', [
-            'school'  => $school->only('id', 'name', 'slug', 'logo_url'),
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
             'subject' => new SubjectResource($subject),
         ]);
     }
@@ -77,7 +74,7 @@ class SubjectController extends Controller
     public function edit(School $school, Subject $subject): Response
     {
         return Inertia::render('School/Subjects/Edit', [
-            'school'  => $school->only('id', 'name', 'slug'),
+            'school' => $school->only('id', 'name', 'slug'),
             'subject' => new SubjectResource($subject),
         ]);
     }
@@ -87,8 +84,7 @@ class SubjectController extends Controller
         School $school,
         Subject $subject,
         UpdateSubjectAction $action
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $updated = $action->execute($request, $subject);
 
         return redirect()

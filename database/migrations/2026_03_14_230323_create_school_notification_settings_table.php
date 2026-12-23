@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('school_notification_settings', function (Blueprint $table) {
             $table->id();
             $table->foreignId('school_id')
-                  ->constrained()->cascadeOnDelete();
+                ->constrained()->cascadeOnDelete();
 
             // Notificaciones por email
             $table->boolean('notify_payment_received')->default(true);

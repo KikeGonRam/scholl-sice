@@ -23,13 +23,13 @@ class FeeConcept extends Model
     protected function casts(): array
     {
         return [
-            'amount'            => 'decimal:2',
+            'amount' => 'decimal:2',
             'surcharge_percent' => 'decimal:2',
-            'education_levels'  => 'array',
-            'is_mandatory'      => 'boolean',
-            'active'            => 'boolean',
-            'auto_generate'     => 'boolean',
-            'due_day'           => 'integer',
+            'education_levels' => 'array',
+            'is_mandatory' => 'boolean',
+            'active' => 'boolean',
+            'auto_generate' => 'boolean',
+            'due_day' => 'integer',
         ];
     }
 

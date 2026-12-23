@@ -21,8 +21,8 @@ class Guardian extends Model
     protected function casts(): array
     {
         return [
-            'is_primary'         => 'boolean',
-            'has_portal_access'  => 'boolean',
+            'is_primary' => 'boolean',
+            'has_portal_access' => 'boolean',
         ];
     }
 

@@ -27,14 +27,14 @@ class SchoolNotificationSetting extends Model
     protected function casts(): array
     {
         return [
-            'notify_payment_received'     => 'boolean',
-            'notify_payment_overdue'      => 'boolean',
-            'notify_new_announcement'     => 'boolean',
-            'notify_student_absence'      => 'boolean',
-            'notify_grade_published'      => 'boolean',
-            'parent_notify_grades'        => 'boolean',
-            'parent_notify_absences'      => 'boolean',
-            'parent_notify_payments'      => 'boolean',
+            'notify_payment_received' => 'boolean',
+            'notify_payment_overdue' => 'boolean',
+            'notify_new_announcement' => 'boolean',
+            'notify_student_absence' => 'boolean',
+            'notify_grade_published' => 'boolean',
+            'parent_notify_grades' => 'boolean',
+            'parent_notify_absences' => 'boolean',
+            'parent_notify_payments' => 'boolean',
             'parent_notify_announcements' => 'boolean',
         ];
     }

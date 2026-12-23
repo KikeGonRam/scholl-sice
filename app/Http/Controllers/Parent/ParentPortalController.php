@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\GradeFinal;
+use App\Models\GradingConfig;
 use App\Models\Guardian;
 use App\Models\Invoice;
 use App\Models\SchoolYear;
@@ -22,12 +23,18 @@ class ParentPortalController extends Controller
     private function students(Request $request)
     {
         $user = $request->user();
-        
+
         return Student::whereHas('guardians', function ($q) use ($user) {
             $q->where('user_id', $user->id);
         })
-        ->with(['school', 'user'])
-        ->get();
+            ->with(['school', 'user'])
+            ->get();
+    }
+
+    /** Ciclo vigente de la escuela de ese alumno (cada hijo puede ir a una distinta). */
+    private function currentYear(Student $student): ?SchoolYear
+    {
+        return SchoolYear::where('school_id', $student->school_id)->current()->first();
     }
 
     /**
@@ -36,11 +43,11 @@ class ParentPortalController extends Controller
     public function dashboard(Request $request): Response
     {
         $students = $this->students($request);
-        
-        $schoolYear = SchoolYear::current()->first();
 
         // Resumen por estudiante
-        $studentsData = $students->map(function ($student) use ($schoolYear) {
+        $studentsData = $students->map(function (Student $student) {
+            $schoolYear = $this->currentYear($student);
+
             // Calificaciones
             $finals = GradeFinal::where('student_id', $student->id)
                 ->where('school_year_id', $schoolYear?->id)
@@ -57,7 +64,7 @@ class ParentPortalController extends Controller
 
             // Adeudo
             $totalDebt = Invoice::where('student_id', $student->id)
-                ->whereIn('status', ['pending', 'overdue'])
+                ->pending()
                 ->sum(\DB::raw('total - paid_amount'));
 
             return [
@@ -74,20 +81,23 @@ class ParentPortalController extends Controller
             ];
         });
 
-        // Anuncios recientes de las escuelas de los estudiantes
+        // Comunicados recientes de las escuelas de los estudiantes
         $schoolIds = $students->pluck('school_id')->unique();
         $announcements = Announcement::whereIn('school_id', $schoolIds)
-            ->where('is_active', true)
+            ->active()
             ->published()
+            ->forUser($request->user())
             ->orderByDesc('is_pinned')
             ->orderByDesc('published_at')
             ->limit(5)
-            ->get(['id', 'school_id', 'title', 'type', 'published_at']);
+            ->get(['id', 'school_id', 'title', 'content', 'type', 'published_at']);
 
         return Inertia::render('Parent/Dashboard', [
             'students' => $studentsData,
             'announcements' => $announcements,
-            'schoolYear' => $schoolYear?->only(['id', 'name']),
+            'schoolYear' => $students->isNotEmpty()
+                ? $this->currentYear($students->first())?->only(['id', 'name'])
+                : null,
         ]);
     }
 
@@ -97,7 +107,7 @@ class ParentPortalController extends Controller
     public function grades(Request $request, Student $student): Response
     {
         $user = $request->user();
-        
+
         // Verificar que el usuario es tutor del estudiante
         $isGuardian = Guardian::where('user_id', $user->id)
             ->where('student_id', $student->id)
@@ -105,7 +115,7 @@ class ParentPortalController extends Controller
 
         abort_unless($isGuardian, 403);
 
-        $schoolYear = SchoolYear::current()->first();
+        $schoolYear = $this->currentYear($student);
 
         $finals = GradeFinal::where('student_id', $student->id)
             ->where('school_year_id', $schoolYear?->id)
@@ -118,6 +128,7 @@ class ParentPortalController extends Controller
                 'grade', 'group', 'education_level',
             ]),
             'finals' => $finals,
+            'maxScore' => (float) GradingConfig::forSchool($student->school)->max_score,
             'schoolYear' => $schoolYear?->only(['id', 'name']),
         ]);
     }
@@ -128,7 +139,7 @@ class ParentPortalController extends Controller
     public function attendance(Request $request, Student $student): Response
     {
         $user = $request->user();
-        
+
         $isGuardian = Guardian::where('user_id', $user->id)
             ->where('student_id', $student->id)
             ->exists();
@@ -160,7 +171,7 @@ class ParentPortalController extends Controller
     public function finance(Request $request, Student $student): Response
     {
         $user = $request->user();
-        
+
         $isGuardian = Guardian::where('user_id', $user->id)
             ->where('student_id', $student->id)
             ->exists();
@@ -172,13 +183,7 @@ class ParentPortalController extends Controller
             ->orderByDesc('due_date')
             ->paginate(15);
 
-        $totals = Invoice::where('student_id', $student->id)
-            ->selectRaw('
-                SUM(total) AS total_charged,
-                SUM(paid_amount) AS total_paid,
-                SUM(total - paid_amount) AS total_balance
-            ')
-            ->first();
+        $totals = Invoice::totalsFor($student->id);
 
         return Inertia::render('Parent/StudentFinance', [
             'student' => $student->only([
@@ -190,7 +195,7 @@ class ParentPortalController extends Controller
     }
 
     /**
-     * Anuncios de la escuela
+     * Comunicados de la escuela
      */
     public function announcements(Request $request): Response
     {
@@ -198,12 +203,15 @@ class ParentPortalController extends Controller
         $schoolIds = $students->pluck('school_id')->unique();
 
         $announcements = Announcement::whereIn('school_id', $schoolIds)
-            ->where('is_active', true)
+            ->active()
             ->published()
+            ->forUser($request->user())
             ->with(['author'])
             ->orderByDesc('is_pinned')
             ->orderByDesc('published_at')
             ->paginate(15);
+
+        Announcement::markRead($announcements->pluck('id'), $request->user()->id);
 
         return Inertia::render('Parent/Announcements', [
             'announcements' => $announcements,

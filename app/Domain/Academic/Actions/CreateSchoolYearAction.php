@@ -19,8 +19,9 @@ class CreateSchoolYearAction
     ): SchoolYear {
         $data = $request->validated();
         $data['school_id'] = $school->id;
-        $data['status']    = 'draft';
+        $data['status'] = 'draft';
         $data['is_current'] = false;
+        $data['periods_count'] = PeriodGeneratorService::countFor($data['period_type']);
 
         $schoolYear = SchoolYear::create($data);
 

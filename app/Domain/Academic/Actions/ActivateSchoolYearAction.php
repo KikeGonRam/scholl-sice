@@ -24,7 +24,7 @@ class ActivateSchoolYearAction
                 ->update(['status' => 'closed']);
 
             $schoolYear->update([
-                'status'     => 'active',
+                'status' => 'active',
                 'is_current' => true,
             ]);
         });

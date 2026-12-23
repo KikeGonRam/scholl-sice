@@ -6,7 +6,6 @@ use App\Domain\Enrollment\Services\EnrollmentNumberService;
 use App\Http\Requests\StoreStudentRequest;
 use App\Models\School;
 use App\Models\Student;
-use Illuminate\Support\Facades\Storage;
 
 class CreateStudentAction
 {
@@ -35,7 +34,7 @@ class CreateStudentAction
         foreach (['birth_certificate', 'curp_document'] as $docKey) {
             if ($request->hasFile($docKey)) {
                 $documents[$docKey] = $request->file($docKey)
-                    ->store("schools/{$school->id}/students/documents", 'public');
+                    ->store("schools/{$school->id}/students/documents", 'local');
             }
         }
         if (! empty($documents)) {

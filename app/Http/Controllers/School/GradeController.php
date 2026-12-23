@@ -12,7 +12,8 @@ use App\Models\Period;
 use App\Models\School;
 use App\Models\SchoolYear;
 use App\Models\Student;
-use App\Models\Teacher;
+use App\Support\InSchool;
+use App\Support\SchoolRoles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,10 +30,12 @@ class GradeController extends Controller
         Request $request
     ): Response {
         $schoolYear = SchoolYear::current()->first();
-        
+
         $groups = Group::query()
             ->where('school_id', $school->id)
             ->when($schoolYear, fn ($q) => $q->where('school_year_id', $schoolYear->id))
+            ->when(SchoolRoles::isOnlyTeacher($request->user()), fn ($q) => $q
+                ->whereHas('groupSubjects', fn ($gs) => $gs->forUser($request->user())))
             ->where('status', 'active')
             ->orderBy('grade')
             ->orderBy('name')
@@ -42,18 +45,19 @@ class GradeController extends Controller
         $students = collect();
         $periods = collect();
         $gradingConfig = null;
+        $scores = collect();
 
         if ($request->group_id) {
             $group = Group::with(['schoolYear'])->find($request->group_id);
-            
+
             $groupSubjects = GroupSubject::query()
                 ->with(['subject', 'teacher'])
+                ->forUser($request->user())
                 ->where('group_id', $request->group_id)
                 ->where('status', 'active')
                 ->get();
 
             $students = Student::query()
-                ->with('user')
                 ->whereHas('groups', fn ($q) => $q->where('group_id', $request->group_id))
                 ->where('status', 'active')
                 ->orderBy('last_name')
@@ -66,17 +70,29 @@ class GradeController extends Controller
                 ->get();
 
             $gradingConfig = GradingConfig::where('school_id', $school->id)->first();
+
+            // Con periodo elegido, su calificación; sin periodo, el promedio del ciclo.
+            [$model, $column] = $request->period_id
+                ? [Grade::where('period_id', $request->period_id), 'final_score']
+                : [GradeFinal::query(), 'average_score'];
+
+            $scores = $model
+                ->whereIn('group_subject_id', $groupSubjects->pluck('id'))
+                ->get(['student_id', 'group_subject_id', $column])
+                ->groupBy('student_id')
+                ->map(fn ($rows) => $rows->pluck($column, 'group_subject_id'));
         }
 
         return Inertia::render('School/Grades/Index', [
-            'school'         => $school->only('id', 'name', 'slug', 'logo_url'),
-            'groups'         => $groups,
-            'groupSubjects'  => $groupSubjects,
-            'students'       => $students,
-            'periods'        => $periods,
-            'gradingConfig'  => $gradingConfig,
-            'selectedGroup'  => $request->group_id ? (int) $request->group_id : null,
-            'selectedSubject'=> $request->subject_id ? (int) $request->subject_id : null,
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'groups' => $groups,
+            'groupSubjects' => $groupSubjects,
+            'students' => $students,
+            'scores' => (object) $scores->all(),
+            'periods' => $periods,
+            'gradingConfig' => $gradingConfig,
+            'selectedGroup' => $request->group_id ? (int) $request->group_id : null,
+            'selectedSubject' => $request->subject_id ? (int) $request->subject_id : null,
             'selectedPeriod' => $request->period_id ? (int) $request->period_id : null,
         ]);
     }
@@ -89,10 +105,10 @@ class GradeController extends Controller
         Request $request
     ): Response {
         $groupSubject = GroupSubject::with(['group.schoolYear', 'subject', 'teacher'])
+            ->forUser($request->user())
             ->findOrFail($request->group_subject_id);
 
         $students = Student::query()
-            ->with('user')
             ->whereHas('groups', fn ($q) => $q->where('group_id', $groupSubject->group_id))
             ->where('status', 'active')
             ->orderBy('last_name')
@@ -104,12 +120,7 @@ class GradeController extends Controller
             ->orderBy('number')
             ->get();
 
-        $gradingConfig = GradingConfig::where('school_id', $school->id)->first() ?? GradingConfig::make([
-            'scale_type' => 'numeric_10',
-            'min_score' => 0,
-            'max_score' => 10,
-            'min_passing' => 6,
-        ]);
+        $gradingConfig = GradingConfig::forSchool($school);
 
         $rubrics = $school->gradeRubrics()->where('active', true)->orderBy('sort_order')->get();
 
@@ -121,14 +132,19 @@ class GradeController extends Controller
             ->keyBy('student_id');
 
         return Inertia::render('School/Grades/Edit', [
-            'school'        => $school->only('id', 'name', 'slug', 'logo_url'),
-            'groupSubject'  => $groupSubject,
-            'students'      => $students,
-            'periods'       => $periods,
-            'gradingConfig' => $gradingConfig,
-            'rubrics'       => $rubrics,
-            'existingGrades'=> $existingGrades,
-            'selectedPeriod'=> (int) $request->period_id,
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'groupSubject' => $groupSubject,
+            'students' => $students,
+            'periods' => $periods,
+            'gradingConfig' => [
+                'scale_type' => $gradingConfig->scale_type,
+                'min_score' => (float) $gradingConfig->min_score,
+                'max_score' => (float) $gradingConfig->max_score,
+                'min_passing' => $gradingConfig->passingScore(),
+            ],
+            'rubrics' => $rubrics,
+            'existingGrades' => $existingGrades,
+            'selectedPeriod' => (int) $request->period_id,
         ]);
     }
 
@@ -139,29 +155,35 @@ class GradeController extends Controller
         Request $request,
         School $school
     ): RedirectResponse {
+        $gradingConfig = GradingConfig::forSchool($school);
+
         $validated = $request->validate([
-            'group_subject_id' => 'required|exists:group_subject,id',
-            'period_id' => 'required|exists:periods,id',
-            'teacher_id' => 'nullable|exists:teachers,id',
+            'group_subject_id' => ['required', InSchool::exists('group_subject')],
+            'period_id' => ['required', InSchool::exists('periods')],
+            'teacher_id' => ['nullable', InSchool::exists('teachers')],
             'grades' => 'required|array',
-            'grades.*.student_id' => 'required|exists:students,id',
-            'grades.*.final_score' => 'nullable|numeric|min:0|max:100',
+            'grades.*.student_id' => ['required', InSchool::exists('students')],
+            'grades.*.final_score' => [
+                'nullable', 'numeric',
+                "min:{$gradingConfig->min_score}", "max:{$gradingConfig->max_score}",
+            ],
             'grades.*.literal_grade' => 'nullable|string|max:5',
             'grades.*.rubric_scores' => 'nullable|array',
         ]);
 
-        $groupSubject = GroupSubject::findOrFail($validated['group_subject_id']);
+        $groupSubject = GroupSubject::forUser($request->user())->findOrFail($validated['group_subject_id']);
         $period = Period::findOrFail($validated['period_id']);
+
+        // El periodo y los alumnos deben ser los del grupo que se califica.
+        abort_unless($period->school_year_id === $groupSubject->group->school_year_id, 422);
+        $this->abortUnlessEnrolled($groupSubject->group_id, $validated['grades']);
 
         // Verificar que el período no esté cerrado
         if ($period->grades_locked) {
             return back()->with('error', 'El período está cerrado. No se pueden modificar calificaciones.');
         }
 
-        $gradingConfig = GradingConfig::where('school_id', $school->id)->first();
-        $minPassing = $gradingConfig?->min_passing ?? 6;
-
-        DB::transaction(function () use ($validated, $school, $minPassing) {
+        DB::transaction(function () use ($validated, $school, $gradingConfig) {
             foreach ($validated['grades'] as $gradeData) {
                 Grade::updateOrCreate(
                     [
@@ -174,7 +196,7 @@ class GradeController extends Controller
                         'teacher_id' => $validated['teacher_id'] ?? null,
                         'final_score' => $gradeData['final_score'] ?? null,
                         'literal_grade' => $gradeData['literal_grade'] ?? null,
-                        'is_approved' => ($gradeData['final_score'] ?? 0) >= $minPassing,
+                        'is_approved' => $gradingConfig->isPassing($gradeData['final_score'] ?? null),
                         'rubric_scores' => $gradeData['rubric_scores'] ?? null,
                         'is_locked' => false,
                     ]
@@ -195,8 +217,9 @@ class GradeController extends Controller
         School $school,
         GroupSubject $groupSubject
     ): void {
+        $gradingConfig = GradingConfig::forSchool($school);
         $schoolYear = $groupSubject->group->schoolYear;
-        
+
         $students = Student::query()
             ->whereHas('groups', fn ($q) => $q->where('group_id', $groupSubject->group_id))
             ->where('status', 'active')
@@ -211,14 +234,14 @@ class GradeController extends Controller
                 ->where('student_id', $student->id)
                 ->where('group_subject_id', $groupSubject->id)
                 ->whereIn('period_id', $periods->pluck('id'))
+                ->whereNotNull('final_score')
                 ->get();
 
             if ($periodGrades->isEmpty()) {
                 continue;
             }
 
-            $averageScore = $periodGrades->avg('final_score');
-            $minPassing = 6; // TODO: obtener de grading_config
+            $averageScore = (float) $periodGrades->avg('final_score');
 
             GradeFinal::updateOrCreate(
                 [
@@ -229,23 +252,11 @@ class GradeController extends Controller
                 ],
                 [
                     'average_score' => round($averageScore, 2),
-                    'literal_grade' => $this->getLiteralGrade($averageScore),
-                    'is_approved' => $averageScore >= $minPassing,
+                    'literal_grade' => $gradingConfig->literalFor($averageScore),
+                    'is_approved' => $gradingConfig->isPassing($averageScore),
                 ]
             );
         }
-    }
-
-    /**
-     * Obtener calificación literal según configuración
-     */
-    private function getLiteralGrade(float $score): string
-    {
-        if ($score >= 90) return 'A';
-        if ($score >= 80) return 'B';
-        if ($score >= 70) return 'C';
-        if ($score >= 60) return 'D';
-        return 'F';
     }
 
     /**
@@ -257,8 +268,6 @@ class GradeController extends Controller
         Request $request
     ): Response {
         $schoolYear = SchoolYear::current()->first();
-        
-        $student->load(['user', 'guardians']);
 
         $finalGrades = GradeFinal::query()
             ->with(['groupSubject.subject', 'groupSubject.group'])
@@ -277,16 +286,16 @@ class GradeController extends Controller
             ->get()
             ->groupBy('period_id');
 
-        $gradingConfig = GradingConfig::where('school_id', $school->id)->first();
+        $gradingConfig = GradingConfig::forSchool($school);
 
         return Inertia::render('School/Grades/ReportCard', [
-            'school'        => $school->only('id', 'name', 'slug', 'logo_url'),
-            'student'       => $student,
-            'finalGrades'   => $finalGrades,
-            'periods'       => $periods,
-            'periodGrades'  => $periodGrades,
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'student' => $student,
+            'finalGrades' => $finalGrades,
+            'periods' => $periods,
+            'periodGrades' => $periodGrades,
             'gradingConfig' => $gradingConfig,
-            'schoolYear'    => $schoolYear,
+            'schoolYear' => $schoolYear,
         ]);
     }
 
@@ -298,9 +307,9 @@ class GradeController extends Controller
         Period $period,
         Request $request
     ): RedirectResponse {
-        $period->update(['grades_locked' => !$period->grades_locked]);
+        $period->update(['grades_locked' => ! $period->grades_locked]);
 
-        $message = $period->grades_locked 
+        $message = $period->grades_locked
             ? 'Período cerrado. No se pueden modificar calificaciones.'
             : 'Período abierto. Se pueden modificar calificaciones.';
 

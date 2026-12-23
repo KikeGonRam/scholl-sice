@@ -22,7 +22,7 @@ class EnrollmentNumberService
             ->value('enrollment_number');
 
         if ($last) {
-            $parts      = explode('-', $last);
+            $parts = explode('-', $last);
             $consecutive = (int) end($parts) + 1;
         } else {
             $consecutive = 1;

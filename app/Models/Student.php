@@ -29,9 +29,9 @@ class Student extends Model
     protected function casts(): array
     {
         return [
-            'birth_date'      => 'date',
+            'birth_date' => 'date',
             'withdrawal_date' => 'date',
-            'documents'       => 'array',
+            'documents' => 'array',
         ];
     }
 
@@ -45,7 +45,7 @@ class Student extends Model
     public function getPhotoUrlAttribute(): ?string
     {
         return $this->photo
-            ? asset('storage/' . $this->photo)
+            ? asset('storage/'.$this->photo)
             : null;
     }
 
@@ -74,11 +74,16 @@ class Student extends Model
     public function groups(): BelongsToMany
     {
         return $this->belongsToMany(
-            \App\Models\Group::class,
+            Group::class,
             'group_student'
         )
             ->withPivot(['school_year_id', 'enrolled_at', 'withdrawn_at'])
             ->withTimestamps();
+    }
+
+    public function gradeFinals(): HasMany
+    {
+        return $this->hasMany(GradeFinal::class);
     }
 
     public function primaryGuardian(): HasMany

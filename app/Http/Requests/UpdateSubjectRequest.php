@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\SchoolRoles;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,9 +10,7 @@ class UpdateSubjectRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasAnyRole([
-            'school-admin', 'coordinator',
-        ]);
+        return $this->user()->hasAnyRole(SchoolRoles::PLANNING);
     }
 
     public function rules(): array
@@ -20,13 +19,13 @@ class UpdateSubjectRequest extends FormRequest
         $subjectId = $this->route('subject')?->id;
 
         return [
-            'name'            => [
+            'name' => [
                 'required', 'string', 'max:120',
                 Rule::unique('subjects', 'name')
                     ->where('school_id', $schoolId)
                     ->ignore($subjectId),
             ],
-            'code'            => [
+            'code' => [
                 'nullable', 'string', 'max:30',
                 Rule::unique('subjects', 'code')
                     ->where('school_id', $schoolId)
@@ -35,9 +34,9 @@ class UpdateSubjectRequest extends FormRequest
             'education_level' => ['nullable', Rule::in([
                 'preescolar', 'primaria', 'secundaria', 'preparatoria', 'universidad',
             ])],
-            'weekly_hours'    => ['required', 'integer', 'min:1', 'max:20'],
-            'status'          => ['nullable', Rule::in(['active', 'inactive'])],
-            'description'     => ['nullable', 'string', 'max:1000'],
+            'weekly_hours' => ['required', 'integer', 'min:1', 'max:20'],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'description' => ['nullable', 'string', 'max:1000'],
         ];
     }
 }

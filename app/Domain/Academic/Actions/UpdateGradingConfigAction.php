@@ -39,13 +39,13 @@ class UpdateGradingConfigAction
                     GradeRubric::updateOrCreate(
                         [
                             'school_id' => $config->school_id,
-                            'name'      => $rubric['name'],
+                            'name' => $rubric['name'],
                         ],
                         [
-                            'weight'     => $rubric['weight'],
+                            'weight' => $rubric['weight'],
                             'sort_order' => $rubric['sort_order']
                                 ?? $idx + 1,
-                            'active'     => true,
+                            'active' => true,
                         ]
                     );
                 }

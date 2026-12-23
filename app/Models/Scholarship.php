@@ -20,10 +20,10 @@ class Scholarship extends Model
     {
         return [
             'discount_percent' => 'decimal:2',
-            'fixed_discount'   => 'decimal:2',
-            'start_date'       => 'date',
-            'end_date'         => 'date',
-            'active'           => 'boolean',
+            'fixed_discount' => 'decimal:2',
+            'start_date' => 'date',
+            'end_date' => 'date',
+            'active' => 'boolean',
         ];
     }
 
@@ -35,6 +35,36 @@ class Scholarship extends Model
     public function feeConcept(): BelongsTo
     {
         return $this->belongsTo(FeeConcept::class);
+    }
+
+    /**
+     * Descuento que le toca a un cargo según la beca vigente del alumno.
+     * Nunca es mayor que el propio cargo.
+     */
+    public static function discountFor(int $studentId, int $feeConceptId, float $subtotal): float
+    {
+        $scholarship = self::withoutGlobalScopes()
+            ->where('student_id', $studentId)
+            ->where('active', true)
+            ->where(fn ($q) => $q
+                ->where('fee_concept_id', $feeConceptId)
+                ->orWhereNull('fee_concept_id'))
+            ->whereDate('start_date', '<=', today())
+            ->where(fn ($q) => $q
+                ->whereNull('end_date')
+                ->orWhereDate('end_date', '>=', today()))
+            // La beca de un concepto específico gana a la general.
+            ->orderByRaw('fee_concept_id IS NULL')
+            ->first();
+
+        if (! $scholarship) {
+            return 0.0;
+        }
+
+        $discount = $subtotal * (float) $scholarship->discount_percent / 100
+            + (float) $scholarship->fixed_discount;
+
+        return round(min($subtotal, $discount), 2);
     }
 
     public function isActiveOn(string $date): bool

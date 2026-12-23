@@ -17,7 +17,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $schoolYear = SchoolYear::current()->first();
-        
+
         // Mapeo de roles a dashboards específicos
         $roleDashboards = [
             'school-admin' => 'school.dashboard.admin',

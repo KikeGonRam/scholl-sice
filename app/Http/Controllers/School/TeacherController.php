@@ -21,13 +21,11 @@ class TeacherController extends Controller
     {
         $teachers = Teacher::query()
             ->withCount('subjects')
-            ->when($request->search, fn ($q, $s) =>
-                $q->where(fn ($q2) =>
-                    $q2->where('first_name', 'like', "%{$s}%")
-                        ->orWhere('last_name', 'like', "%{$s}%")
-                        ->orWhere('rfc', 'like', "%{$s}%")
-                        ->orWhere('curp', 'like', "%{$s}%")
-                )
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($q2) => $q2->where('first_name', 'like', "%{$s}%")
+                ->orWhere('last_name', 'like', "%{$s}%")
+                ->orWhere('rfc', 'like', "%{$s}%")
+                ->orWhere('curp', 'like', "%{$s}%")
+            )
             )
             ->when($request->status, fn ($q, $v) => $q->where('status', $v))
             ->when($request->contract_type, fn ($q, $v) => $q->where('contract_type', $v))
@@ -36,12 +34,12 @@ class TeacherController extends Controller
             ->withQueryString();
 
         return Inertia::render('School/Teachers/Index', [
-            'school'   => $school->only('id', 'name', 'slug', 'logo_url'),
-            'teachers' => TeacherResource::collection($teachers),
-            'filters'  => $request->only(['search', 'status', 'contract_type']),
-            'stats'    => [
-                'total'     => Teacher::count(),
-                'active'    => Teacher::where('status', 'active')->count(),
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
+            'teachers' => $teachers->through(fn ($item) => TeacherResource::make($item)->resolve()),
+            'filters' => $request->only(['search', 'status', 'contract_type']),
+            'stats' => [
+                'total' => Teacher::count(),
+                'active' => Teacher::where('status', 'active')->count(),
                 'withdrawn' => Teacher::where('status', 'withdrawn')->count(),
             ],
         ]);
@@ -58,8 +56,7 @@ class TeacherController extends Controller
         StoreTeacherRequest $request,
         School $school,
         CreateTeacherAction $action
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $teacher = $action->execute($request, $school);
 
         return redirect()
@@ -72,7 +69,7 @@ class TeacherController extends Controller
         $teacher->loadCount('subjects');
 
         return Inertia::render('School/Teachers/Show', [
-            'school'  => $school->only('id', 'name', 'slug', 'logo_url'),
+            'school' => $school->only('id', 'name', 'slug', 'logo_url'),
             'teacher' => new TeacherResource($teacher),
         ]);
     }
@@ -80,7 +77,7 @@ class TeacherController extends Controller
     public function edit(School $school, Teacher $teacher): Response
     {
         return Inertia::render('School/Teachers/Edit', [
-            'school'  => $school->only('id', 'name', 'slug'),
+            'school' => $school->only('id', 'name', 'slug'),
             'teacher' => new TeacherResource($teacher),
         ]);
     }
@@ -90,13 +87,12 @@ class TeacherController extends Controller
         School $school,
         Teacher $teacher,
         UpdateTeacherAction $action
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $updated = $action->execute($request, $teacher);
 
         return redirect()
             ->route('school.teachers.show', [$school, $updated])
-            ->with('success', "Docente actualizado correctamente.");
+            ->with('success', 'Docente actualizado correctamente.');
     }
 
     public function destroy(School $school, Teacher $teacher): RedirectResponse

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Academic\Services\PeriodGeneratorService;
 use App\Models\Group;
 use App\Models\School;
 use App\Models\SchoolYear;
@@ -18,26 +19,26 @@ class DemoSchoolModuleSeeder extends Seeder
         $school = School::firstOrCreate(
             ['slug' => 'escuela-demo'],
             [
-                'name'             => 'Escuela Demo SICE',
-                'cct'              => 'CCT-DEMO-001',
-                'email'            => 'contacto@escuela-demo.test',
-                'city'             => 'Ciudad de Mexico',
-                'state'            => 'CDMX',
+                'name' => 'Escuela Demo SICE',
+                'cct' => 'CCT-DEMO-001',
+                'email' => 'contacto@escuela-demo.test',
+                'city' => 'Ciudad de México',
+                'state' => 'CDMX',
                 'education_levels' => ['primaria', 'secundaria'],
-                'plan'             => 'basic',
-                'max_students'     => 800,
-                'active'           => true,
+                'plan' => 'basic',
+                'max_students' => 800,
+                'active' => true,
             ]
         );
 
         $schoolAdmin = User::firstOrCreate(
             ['email' => 'admin.escuela@sice.test'],
             [
-                'name'              => 'Admin Escuela Demo',
-                'password'          => Hash::make('password'),
+                'name' => 'Admin Escuela Demo',
+                'password' => Hash::make('password'),
                 'email_verified_at' => now(),
-                'school_id'         => $school->id,
-                'active'            => true,
+                'school_id' => $school->id,
+                'active' => true,
             ]
         );
 
@@ -49,63 +50,70 @@ class DemoSchoolModuleSeeder extends Seeder
             $schoolAdmin->assignRole('school-admin');
         }
 
+        // El ciclo en curso: de agosto a julio.
+        $start = now()->month >= 8 ? now()->year : now()->year - 1;
+
         $schoolYear = SchoolYear::firstOrCreate(
             [
-                'school_id'        => $school->id,
-                'name'             => '2025-2026',
-                'education_level'  => 'secundaria',
+                'school_id' => $school->id,
+                'name' => $start.'-'.($start + 1),
+                'education_level' => 'secundaria',
             ],
             [
-                'start_date'       => '2025-08-26',
-                'end_date'         => '2026-07-15',
-                'period_type'      => 'trimestral',
-                'periods_count'    => 3,
-                'status'           => 'active',
-                'is_current'       => true,
+                'start_date' => $start.'-08-25',
+                'end_date' => ($start + 1).'-07-15',
+                'period_type' => 'trimestral',
+                'periods_count' => 3,
+                'status' => 'active',
+                'is_current' => true,
             ]
         );
 
+        if ($schoolYear->wasRecentlyCreated) {
+            app(PeriodGeneratorService::class)->generate($schoolYear);
+        }
+
         $subjects = [
-            ['name' => 'Matematicas', 'code' => 'MAT-SEC-1', 'weekly_hours' => 6],
-            ['name' => 'Espanol', 'code' => 'ESP-SEC-1', 'weekly_hours' => 5],
+            ['name' => 'Matemáticas', 'code' => 'MAT-SEC-1', 'weekly_hours' => 6],
+            ['name' => 'Español', 'code' => 'ESP-SEC-1', 'weekly_hours' => 5],
             ['name' => 'Ciencias', 'code' => 'CIE-SEC-1', 'weekly_hours' => 4],
             ['name' => 'Historia', 'code' => 'HIS-SEC-1', 'weekly_hours' => 3],
-            ['name' => 'Ingles', 'code' => 'ING-SEC-1', 'weekly_hours' => 4],
+            ['name' => 'Inglés', 'code' => 'ING-SEC-1', 'weekly_hours' => 4],
         ];
 
         $subjectModels = collect($subjects)->map(function (array $subject) use ($school) {
             return Subject::firstOrCreate(
                 [
                     'school_id' => $school->id,
-                    'name'      => $subject['name'],
+                    'code' => $subject['code'],
                 ],
                 [
-                    'code'            => $subject['code'],
+                    'name' => $subject['name'],
                     'education_level' => 'secundaria',
-                    'weekly_hours'    => $subject['weekly_hours'],
-                    'status'          => 'active',
+                    'weekly_hours' => $subject['weekly_hours'],
+                    'status' => 'active',
                 ]
             );
         });
 
         $teachers = [
-            ['first_name' => 'Laura', 'last_name' => 'Martinez', 'specialty' => 'Matematicas', 'contract_type' => 'base'],
-            ['first_name' => 'Jorge', 'last_name' => 'Ramirez', 'specialty' => 'Ciencias', 'contract_type' => 'interino'],
-            ['first_name' => 'Ana', 'last_name' => 'Lopez', 'specialty' => 'Humanidades', 'contract_type' => 'hora-clase'],
+            ['first_name' => 'Laura', 'last_name' => 'Martínez', 'specialty' => 'Matemáticas', 'contract_type' => 'base'],
+            ['first_name' => 'Jorge', 'last_name' => 'Ramírez', 'specialty' => 'Ciencias', 'contract_type' => 'interino'],
+            ['first_name' => 'Ana', 'last_name' => 'López', 'specialty' => 'Humanidades', 'contract_type' => 'hora-clase'],
         ];
 
         $teacherModels = collect($teachers)->map(function (array $teacher) use ($school) {
             return Teacher::firstOrCreate(
                 [
-                    'school_id'  => $school->id,
+                    'school_id' => $school->id,
                     'first_name' => $teacher['first_name'],
-                    'last_name'  => $teacher['last_name'],
+                    'last_name' => $teacher['last_name'],
                 ],
                 [
-                    'specialty'        => $teacher['specialty'],
-                    'contract_type'    => $teacher['contract_type'],
+                    'specialty' => $teacher['specialty'],
+                    'contract_type' => $teacher['contract_type'],
                     'education_levels' => ['secundaria'],
-                    'status'           => 'active',
+                    'status' => 'active',
                 ]
             );
         });
@@ -119,9 +127,9 @@ class DemoSchoolModuleSeeder extends Seeder
             foreach ($assigned as $subject) {
                 $teacher->subjects()->syncWithoutDetaching([
                     $subject->id => [
-                        'school_id'       => $school->id,
+                        'school_id' => $school->id,
                         'education_level' => 'secundaria',
-                        'status'          => 'active',
+                        'status' => 'active',
                     ],
                 ]);
             }
@@ -129,32 +137,32 @@ class DemoSchoolModuleSeeder extends Seeder
 
         $groupA = Group::firstOrCreate(
             [
-                'school_id'      => $school->id,
+                'school_id' => $school->id,
                 'school_year_id' => $schoolYear->id,
-                'name'           => 'A',
-                'grade'          => '1',
+                'name' => 'A',
+                'grade' => '1',
             ],
             [
-                'education_level'  => 'secundaria',
-                'shift'            => 'morning',
-                'capacity'         => 35,
-                'status'           => 'active',
+                'education_level' => 'secundaria',
+                'shift' => 'morning',
+                'capacity' => 35,
+                'status' => 'active',
                 'tutor_teacher_id' => $teacherModels->first()?->id,
             ]
         );
 
         $groupB = Group::firstOrCreate(
             [
-                'school_id'      => $school->id,
+                'school_id' => $school->id,
                 'school_year_id' => $schoolYear->id,
-                'name'           => 'B',
-                'grade'          => '1',
+                'name' => 'B',
+                'grade' => '1',
             ],
             [
-                'education_level'  => 'secundaria',
-                'shift'            => 'morning',
-                'capacity'         => 35,
-                'status'           => 'active',
+                'education_level' => 'secundaria',
+                'shift' => 'morning',
+                'capacity' => 35,
+                'status' => 'active',
                 'tutor_teacher_id' => $teacherModels->get(1)?->id,
             ]
         );
@@ -163,10 +171,10 @@ class DemoSchoolModuleSeeder extends Seeder
             foreach ($subjectModels->take(3) as $subject) {
                 $group->subjects()->syncWithoutDetaching([
                     $subject->id => [
-                        'school_id'    => $school->id,
-                        'teacher_id'   => $teacherModels->first()?->id,
+                        'school_id' => $school->id,
+                        'teacher_id' => $teacherModels->first()?->id,
                         'weekly_hours' => $subject->weekly_hours,
-                        'status'       => 'active',
+                        'status' => 'active',
                     ],
                 ]);
             }

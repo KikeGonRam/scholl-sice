@@ -9,6 +9,7 @@ use App\Models\GradeFinal;
 use App\Models\Group;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Schedule;
 use App\Models\School;
 use App\Models\SchoolYear;
 use App\Models\Student;
@@ -45,9 +46,10 @@ class RoleDashboardController extends Controller
         // Finanzas
         $finance = [
             'pending' => Invoice::where('school_id', $school->id)
-                ->whereIn('status', ['pending', 'overdue'])
-                ->sum('total'),
+                ->pending()
+                ->sum(DB::raw('total - paid_amount')),
             'collected' => Payment::where('school_id', $school->id)
+                ->whereYear('paid_at', now()->year)
                 ->whereMonth('paid_at', now()->month)
                 ->sum('amount'),
         ];
@@ -95,7 +97,7 @@ class RoleDashboardController extends Controller
             ->where('school_id', $school->id)
             ->first();
 
-        if (!$teacher) {
+        if (! $teacher) {
             abort(403, 'Usuario no tiene perfil de docente');
         }
 
@@ -110,20 +112,23 @@ class RoleDashboardController extends Controller
 
         // Materias asignadas
         $subjects = $teacher->subjects()
-            ->where('school_id', $school->id)
+            ->where('subjects.school_id', $school->id)
             ->get();
 
         // Horario de hoy
-        $todaySchedule = DB::table('schedules')
-            ->join('group_subject', 'schedules.group_subject_id', '=', 'group_subject.id')
-            ->join('subjects', 'group_subject.subject_id', '=', 'subjects.id')
-            ->join('groups', 'group_subject.group_id', '=', 'groups.id')
-            ->where('group_subject.teacher_id', $teacher->id)
-            ->where('schedules.day_of_week', now()->dayOfWeekIso)
-            ->where('groups.status', 'active')
-            ->select('subjects.name as subject', 'groups.name as group', 'schedules.start_time', 'schedules.end_time', 'schedules.classroom')
-            ->orderBy('schedules.start_time')
-            ->get();
+        $todaySchedule = Schedule::with(['subject:id,name', 'group:id,name,grade'])
+            ->active()
+            ->where('teacher_id', $teacher->id)
+            ->where('day_of_week', strtolower(now()->englishDayOfWeek))
+            ->orderBy('start_time')
+            ->get()
+            ->map(fn (Schedule $s) => [
+                'subject' => $s->subject?->name,
+                'group' => trim("{$s->group?->grade} {$s->group?->name}"),
+                'start_time' => $s->start_time,
+                'end_time' => $s->end_time,
+                'classroom' => $s->classroom,
+            ]);
 
         // Tareas pendientes (calificaciones por capturar)
         $pendingGrades = Grade::where('teacher_id', $teacher->id)
@@ -172,6 +177,7 @@ class RoleDashboardController extends Controller
             'expected' => Invoice::where('school_id', $school->id)
                 ->whereYear('due_date', $currentYear)
                 ->whereMonth('due_date', $currentMonth)
+                ->where('status', '!=', 'cancelled')
                 ->sum('total'),
             'collected' => Payment::where('school_id', $school->id)
                 ->whereYear('paid_at', $currentYear)
@@ -180,7 +186,7 @@ class RoleDashboardController extends Controller
             'pending' => Invoice::where('school_id', $school->id)
                 ->whereYear('due_date', $currentYear)
                 ->whereMonth('due_date', $currentMonth)
-                ->whereIn('status', ['pending', 'overdue'])
+                ->pending()
                 ->sum(DB::raw('total - paid_amount')),
         ];
 
@@ -266,10 +272,10 @@ class RoleDashboardController extends Controller
             ->join('subjects', 'group_subject.subject_id', '=', 'subjects.id')
             ->where('grade_finals.school_id', $school->id)
             ->where('grade_finals.school_year_id', $schoolYear?->id)
-            ->select('subjects.name', 'subjects.code', 
-                     DB::raw('COUNT(*) as total'), 
-                     DB::raw('SUM(CASE WHEN grade_finals.is_approved = 0 THEN 1 ELSE 0 END) as failed'),
-                     DB::raw('ROUND(AVG(grade_finals.average_score), 2) as avg_score'))
+            ->select('subjects.name', 'subjects.code',
+                DB::raw('COUNT(*) as total'),
+                DB::raw('SUM(CASE WHEN grade_finals.is_approved = 0 THEN 1 ELSE 0 END) as failed'),
+                DB::raw('ROUND(AVG(grade_finals.average_score), 2) as avg_score'))
             ->groupBy('subjects.id', 'subjects.name', 'subjects.code')
             ->havingRaw('failed > 0')
             ->orderByDesc('failed')
@@ -277,10 +283,10 @@ class RoleDashboardController extends Controller
             ->get();
 
         // Asistencia promedio por nivel
-        $attendanceByLevel = Attendance::where('school_id', $school->id)
+        $attendanceByLevel = Attendance::where('attendances.school_id', $school->id)
             ->join('students', 'attendances.student_id', '=', 'students.id')
             ->select('students.education_level',
-                     DB::raw('ROUND(AVG(CASE WHEN attendances.status = "present" THEN 1 ELSE 0 END) * 100, 2) as avg'))
+                DB::raw('ROUND(AVG(CASE WHEN attendances.status = "present" THEN 1 ELSE 0 END) * 100, 2) as avg'))
             ->groupBy('students.education_level')
             ->get();
 
@@ -307,6 +313,7 @@ class RoleDashboardController extends Controller
 
         // Estudiantes nuevos este mes
         $newStudents = Student::where('school_id', $school->id)
+            ->whereYear('created_at', now()->year)
             ->whereMonth('created_at', now()->month)
             ->count();
 
@@ -374,7 +381,7 @@ class RoleDashboardController extends Controller
             ->where('attendances.status', 'absent')
             ->where('attendances.date', '>=', now()->startOfMonth())
             ->select('students.id', 'students.first_name', 'students.last_name', 'students.grade', 'students.group',
-                     DB::raw('COUNT(*) as absences'))
+                DB::raw('COUNT(*) as absences'))
             ->groupBy('students.id', 'students.first_name', 'students.last_name', 'students.grade', 'students.group')
             ->havingRaw('absences >= 3')
             ->orderByDesc('absences')
@@ -382,12 +389,12 @@ class RoleDashboardController extends Controller
             ->get();
 
         // Asistencia promedio por grupo
-        $attendanceByGroup = Attendance::where('school_id', $school->id)
+        $attendanceByGroup = Attendance::where('attendances.school_id', $school->id)
             ->join('students', 'attendances.student_id', '=', 'students.id')
             ->join('group_student', 'students.id', '=', 'group_student.student_id')
             ->where('attendances.date', '>=', now()->startOfMonth())
             ->select('group_student.group_id',
-                     DB::raw('ROUND(AVG(CASE WHEN attendances.status = "present" THEN 1 ELSE 0 END) * 100, 2) as avg'))
+                DB::raw('ROUND(AVG(CASE WHEN attendances.status = "present" THEN 1 ELSE 0 END) * 100, 2) as avg'))
             ->groupBy('group_student.group_id')
             ->get();
 
@@ -408,7 +415,7 @@ class RoleDashboardController extends Controller
             ],
             'studentsWithAbsences' => $studentsWithAbsences->map(fn ($s) => [
                 'id' => $s->id,
-                'full_name' => $s->first_name . ' ' . $s->last_name,
+                'full_name' => $s->first_name.' '.$s->last_name,
                 'grade' => $s->grade,
                 'group' => $s->group,
                 'absences' => $s->absences,
@@ -430,8 +437,8 @@ class RoleDashboardController extends Controller
             ->where('grade_finals.school_id', $school->id)
             ->where('grade_finals.school_year_id', $schoolYear?->id)
             ->select('students.id', 'students.first_name', 'students.last_name', 'students.grade', 'students.group',
-                     DB::raw('AVG(grade_finals.average_score) as avg_score'),
-                     DB::raw('COUNT(*) as subjects'))
+                DB::raw('AVG(grade_finals.average_score) as avg_score'),
+                DB::raw('COUNT(*) as subjects'))
             ->groupBy('students.id', 'students.first_name', 'students.last_name', 'students.grade', 'students.group')
             ->havingRaw('avg_score < 7')
             ->orderBy('avg_score')
@@ -444,8 +451,8 @@ class RoleDashboardController extends Controller
             ->where('attendances.school_id', $school->id)
             ->where('attendances.date', '>=', now()->subMonth())
             ->select('students.id', 'students.first_name', 'students.last_name', 'students.grade', 'students.group',
-                     DB::raw('COUNT(*) as total_days'),
-                     DB::raw('SUM(CASE WHEN attendances.status IN ("absent", "justified") THEN 1 ELSE 0 END) as absences'))
+                DB::raw('COUNT(*) as total_days'),
+                DB::raw('SUM(CASE WHEN attendances.status IN ("absent", "justified") THEN 1 ELSE 0 END) as absences'))
             ->groupBy('students.id', 'students.first_name', 'students.last_name', 'students.grade', 'students.group')
             ->havingRaw('absences >= 5')
             ->orderByDesc('absences')
@@ -467,7 +474,7 @@ class RoleDashboardController extends Controller
             ],
             'lowPerformers' => $lowPerformers->map(fn ($s) => [
                 'id' => $s->id,
-                'full_name' => $s->first_name . ' ' . $s->last_name,
+                'full_name' => $s->first_name.' '.$s->last_name,
                 'grade' => $s->grade,
                 'group' => $s->group,
                 'avg_score' => round($s->avg_score, 2),
@@ -475,7 +482,7 @@ class RoleDashboardController extends Controller
             ]),
             'attendanceIssues' => $attendanceIssues->map(fn ($s) => [
                 'id' => $s->id,
-                'full_name' => $s->first_name . ' ' . $s->last_name,
+                'full_name' => $s->first_name.' '.$s->last_name,
                 'grade' => $s->grade,
                 'group' => $s->group,
                 'absences' => $s->absences,

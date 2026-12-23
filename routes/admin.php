@@ -15,4 +15,3 @@ Route::patch('schools/{school}/toggle', [SchoolController::class, 'toggle'])
 Route::get('/users', fn () => Inertia::render('SuperAdmin/Users/Index'))->name('users.index');
 Route::get('/reports', fn () => Inertia::render('SuperAdmin/Reports/Index'))->name('reports.index');
 Route::get('/settings', fn () => Inertia::render('SuperAdmin/Settings/Index'))->name('settings.index');
-

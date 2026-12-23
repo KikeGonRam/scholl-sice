@@ -24,13 +24,13 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
-            'subtotal'         => 'decimal:2',
-            'discount_amount'  => 'decimal:2',
+            'subtotal' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
             'surcharge_amount' => 'decimal:2',
-            'total'            => 'decimal:2',
-            'paid_amount'      => 'decimal:2',
-            'due_date'         => 'date',
-            'issue_date'       => 'date',
+            'total' => 'decimal:2',
+            'paid_amount' => 'decimal:2',
+            'due_date' => 'date',
+            'issue_date' => 'date',
         ];
     }
 
@@ -41,20 +41,21 @@ class Invoice extends Model
 
     public function getIsOverdueAttribute(): bool
     {
-        return $this->status !== 'paid'
-            && $this->due_date->isPast();
+        // Un cargo que vence hoy todavía está a tiempo.
+        return ! in_array($this->status, ['paid', 'cancelled'], true)
+            && $this->due_date->lt(today());
     }
 
     public function getStatusLabelAttribute(): string
     {
         return match ($this->status) {
-            'draft'     => 'Borrador',
-            'pending'   => 'Pendiente',
-            'partial'   => 'Pago parcial',
-            'paid'      => 'Pagado',
-            'overdue'   => 'Vencido',
+            'draft' => 'Borrador',
+            'pending' => 'Pendiente',
+            'partial' => 'Pago parcial',
+            'paid' => 'Pagado',
+            'overdue' => 'Vencido',
             'cancelled' => 'Cancelado',
-            default     => $this->status,
+            default => $this->status,
         };
     }
 
@@ -83,6 +84,28 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /**
+     * Cargado, pagado y pendiente de un alumno. Lo cancelado no se debe.
+     *
+     * @return array{total_charged: float, total_paid: float, total_balance: float}
+     */
+    public static function totalsFor(int $studentId): array
+    {
+        $sums = self::withoutGlobalScopes()
+            ->where('student_id', $studentId)
+            ->where('status', '!=', 'cancelled')
+            ->whereNull('deleted_at')
+            ->selectRaw('SUM(total) AS charged, SUM(paid_amount) AS paid')
+            ->toBase()
+            ->first();
+
+        return [
+            'total_charged' => (float) $sums->charged,
+            'total_paid' => (float) $sums->paid,
+            'total_balance' => round($sums->charged - $sums->paid, 2),
+        ];
+    }
+
     public function scopePending($query)
     {
         return $query->whereIn('status', ['pending', 'partial', 'overdue']);
@@ -90,7 +113,7 @@ class Invoice extends Model
 
     public function scopeOverdue($query)
     {
-        return $query->where('status', '!=', 'paid')
-                     ->where('due_date', '<', today());
+        return $query->whereNotIn('status', ['paid', 'cancelled'])
+            ->where('due_date', '<', today());
     }
 }

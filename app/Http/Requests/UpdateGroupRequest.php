@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\SchoolRoles;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,9 +10,7 @@ class UpdateGroupRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasAnyRole([
-            'school-admin', 'coordinator', 'secretary',
-        ]);
+        return $this->user()->hasAnyRole(SchoolRoles::ENROLLMENT);
     }
 
     public function rules(): array
@@ -19,7 +18,7 @@ class UpdateGroupRequest extends FormRequest
         $schoolId = app('current.school')?->id;
 
         return [
-            'school_year_id'  => [
+            'school_year_id' => [
                 'required',
                 Rule::exists('school_years', 'id')->where('school_id', $schoolId),
             ],
@@ -27,15 +26,15 @@ class UpdateGroupRequest extends FormRequest
                 'nullable',
                 Rule::exists('teachers', 'id')->where('school_id', $schoolId),
             ],
-            'name'            => ['required', 'string', 'max:20'],
-            'grade'           => ['nullable', 'string', 'max:20'],
+            'name' => ['required', 'string', 'max:20'],
+            'grade' => ['nullable', 'string', 'max:20'],
             'education_level' => ['nullable', Rule::in([
                 'preescolar', 'primaria', 'secundaria', 'preparatoria', 'universidad',
             ])],
-            'shift'           => ['required', Rule::in(['morning', 'afternoon', 'evening'])],
-            'capacity'        => ['nullable', 'integer', 'min:1', 'max:100'],
-            'status'          => ['nullable', Rule::in(['active', 'inactive'])],
-            'notes'           => ['nullable', 'string', 'max:1000'],
+            'shift' => ['required', Rule::in(['morning', 'afternoon', 'evening'])],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
 }

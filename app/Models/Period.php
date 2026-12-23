@@ -26,11 +26,11 @@ class Period extends Model
     protected function casts(): array
     {
         return [
-            'start_date'      => 'date',
-            'end_date'        => 'date',
+            'start_date' => 'date',
+            'end_date' => 'date',
             'grades_deadline' => 'date',
-            'grades_locked'   => 'boolean',
-            'number'          => 'integer',
+            'grades_locked' => 'boolean',
+            'number' => 'integer',
         ];
     }
 
