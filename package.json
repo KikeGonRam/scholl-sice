@@ -13,11 +13,11 @@
         "@playwright/test": "^1.66.1",
         "@tailwindcss/forms": "^0.5.7",
         "@tailwindcss/typography": "^0.5.10",
-        "@tailwindcss/vite": "^4.0.0",
+        "@tailwindcss/vite": "^4.3.5",
         "@types/node": "^25.5.0",
-        "@vitejs/plugin-vue": "^6.0.4",
+        "@vitejs/plugin-vue": "^6.1.2",
         "@vue/server-renderer": "^3.5.48",
-        "autoprefixer": "^10.4.16",
+        "autoprefixer": "^10.7.1",
         "axios": "^1.7.4",
         "concurrently": "^9.0.1",
         "laravel-vite-plugin": "^1.2.0",
@@ -30,15 +30,15 @@
         "vue-tsc": "^3.4.4"
     },
     "dependencies": {
-        "@internationalized/date": "^3.12.0",
+        "@internationalized/date": "^3.12.4",
         "@vueuse/core": "^14.2.1",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "lucide-vue-next": "^0.577.0",
         "radix-vue": "^1.9.17",
-        "reka-ui": "^2.9.2",
-        "sonner": "^2.0.7",
-        "tailwind-merge": "^3.5.0",
-        "vue-sonner": "^2.0.9"
+        "reka-ui": "^2.12.0",
+        "sonner": "^2.0.8",
+        "tailwind-merge": "^3.7.3",
+        "vue-sonner": "^2.1.0"
     }
 }
