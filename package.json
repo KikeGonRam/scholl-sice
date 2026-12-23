@@ -9,7 +9,7 @@
         "capturas": "playwright test --project=capturas"
     },
     "devDependencies": {
-        "@inertiajs/vue3": "^2.0",
+        "@inertiajs/vue3": "^3.12",
         "@playwright/test": "^1.66.1",
         "@tailwindcss/forms": "^0.5.7",
         "@tailwindcss/typography": "^0.5.10",
