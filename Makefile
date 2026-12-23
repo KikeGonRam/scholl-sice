@@ -15,9 +15,9 @@ restart:
 shell:
 	docker compose exec app sh
 
+# Primera instalación completa: dependencias, clave, migraciones y datos de ejemplo.
 install:
-	docker compose exec app composer install
-	docker compose exec node npm install
+	sh scripts/install.sh
 
 deps:
 	docker compose exec app composer install

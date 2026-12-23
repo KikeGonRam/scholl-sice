@@ -194,17 +194,19 @@ jobs:
       - run: npm audit --audit-level=high
 
   docker:
-    name: Imagen de Docker
+    name: Instalación con Docker
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: docker compose config --quiet
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: docker/php/Dockerfile
-          push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Instalar siguiendo la documentación
+        run: sh scripts/install.sh
+      - name: Abrir la aplicación
+        run: |
+          curl -fsS http://127.0.0.1:8080/up > /dev/null
+          curl -fsS http://127.0.0.1:8080/login | grep -q 'data-page'
+      - name: Repetir la instalación no debe fallar
+        run: sh scripts/install.sh
+      - if: failure()
+        run: docker compose logs --tail=80

@@ -1,43 +1,50 @@
 #!/usr/bin/env sh
+# Instala SICE para desarrollo con Docker. Se puede repetir sin perder datos.
 set -eu
 
-if ! command -v docker >/dev/null 2>&1; then
-  echo "Docker is required but was not found in PATH."
-  exit 1
-fi
+cd "$(dirname "$0")/.."
 
 if ! docker compose version >/dev/null 2>&1; then
-  echo "Docker Compose v2 is required."
+  echo "Se necesita Docker con Compose v2." >&2
   exit 1
 fi
 
-echo "[1/8] Preparing environment"
+app() { docker compose exec -T app "$@"; }
+
+echo "[1/5] Preparando el .env"
 [ -f .env ] || cp .env.docker .env
 
+echo "[2/5] Levantando los contenedores"
+docker compose up -d --build
 
-echo "[2/8] Building containers"
-docker compose build
+echo "[3/5] Instalando dependencias de PHP"
+app composer install --no-interaction --no-progress
+# En Linux, PHP corre con otro usuario y necesita escribir aquí.
+app chmod -R a+rwX storage bootstrap/cache
 
-echo "[3/8] Starting stack"
-docker compose up -d
+echo "[4/5] Clave, archivos públicos y base de datos"
+# Una clave nueva cerraría las sesiones y volvería ilegible lo ya cifrado.
+grep -q '^APP_KEY=base64:' .env || app php artisan key:generate --force
+app sh -c '[ -e public/storage ] || php artisan storage:link'
+app php artisan migrate --seed --force
 
-echo "[4/8] Installing PHP dependencies"
-docker compose exec app composer install --no-interaction
+# Sin config:cache: con la configuración en caché, las pruebas usarían (y
+# borrarían) la base de datos de desarrollo.
+app php artisan optimize:clear
 
-echo "[5/8] Installing Node dependencies"
-docker compose exec node npm install --no-audit --no-fund
+echo "[5/5] Esperando a Vite (la primera vez instala las dependencias)"
+i=0
+until curl -fsS http://127.0.0.1:5173/@vite/client >/dev/null 2>&1; do
+  i=$((i + 1))
+  if [ "$i" -ge 90 ]; then
+    echo "Vite no respondió. Revisa: docker compose logs node" >&2
+    exit 1
+  fi
+  sleep 2
+done
 
-echo "[6/8] Generating application key"
-docker compose exec app php artisan key:generate --force
-
-echo "[7/8] Running migrations"
-docker compose exec app php artisan migrate --force
-
-echo "[8/8] Caching config and routes"
-docker compose exec app php artisan config:cache
-docker compose exec app php artisan route:cache
-
-echo "Done."
-echo "App:       http://localhost:8080"
-echo "phpMyAdmin http://localhost:8082"
-echo "Mailpit:   http://localhost:8025"
+echo
+echo "Listo:"
+echo "  Aplicación  http://localhost:8080  (admin.escuela@sice.test / password)"
+echo "  Correos     http://localhost:8025"
+echo "  phpMyAdmin  http://localhost:8082"
