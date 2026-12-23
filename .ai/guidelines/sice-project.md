@@ -1,9 +1,8 @@
----
 # SICE — Convenciones del proyecto
 
 ## Stack
-- Laravel 12 + PHP 8.3
-- Inertia.js v2 + Vue 3 + TypeScript + Tailwind CSS v4
+- Laravel 12 + PHP 8.4
+- Inertia.js v2 + Vue 3 + TypeScript + Tailwind CSS v3
 - Jetstream (Inertia) para autenticación y perfil
 - Spatie Laravel Permission para roles y permisos
 - Multi-tenancy por school_id (shared database)
@@ -17,11 +16,13 @@
 
 ## Convenciones de código
 - Todos los modelos de negocio tienen scope global por school_id
-- Usar Form Requests para toda validación
+- Usar Form Requests para validar altas y cambios
+- Validar cada id recibido con App\Support\InSchool::exists()
 - Usar Actions para operaciones de escritura (no lógica en controllers)
 - Los controllers solo orquestan: validan → llaman Action → retornan Inertia
-- Nombrar migraciones en snake_case descriptivo en español
-- Nombrar rutas con prefijo del módulo: academic.grades.index
+- Nombrar migraciones en snake_case descriptivo en inglés, como las existentes
+- Nombrar rutas con prefijo de zona y módulo: school.grades.index
+- Textos en español; en Vue usar $label(), $money() y $date()
 
 ## Multi-tenancy
 - Middleware SetActiveSchool resuelve el slug de la URL y guarda la escuela
@@ -29,6 +30,8 @@
 - Todos los modelos de negocio usan el trait BelongsToSchool que aplica
   un GlobalScope filtrando por school_id automáticamente
 - NUNCA hacer queries sin el scope de escuela activa
+- Los permisos por rol viven solo en App\Support\SchoolRoles (ver docs/seguridad.md)
+- Documentos y recibos van al disco `local` (privado), nunca a `public`
 
 ## Roles disponibles (Spatie)
 - super-admin     : acceso global, no está ligado a ninguna escuela
@@ -47,4 +50,3 @@
 - Por escuela : /s/{school:slug}/{módulo}/*
 - Portal padre: /parent/*
 - Portal alumno: /student/*
----

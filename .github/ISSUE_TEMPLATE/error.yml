@@ -1,0 +1,32 @@
+name: Error
+description: Algo no funciona como debería
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Si es una vulnerabilidad, no la describas aquí; consulta SECURITY.md. No incluyas datos reales de alumnos.
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo reproducirlo
+      placeholder: |
+        1. Entro como caja
+        2. Abro el estado de cuenta de un alumno
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: resultado
+    attributes:
+      label: Qué esperabas y qué pasó
+    validations:
+      required: true
+  - type: dropdown
+    id: puesto
+    attributes:
+      label: Puesto con el que ocurre
+      options: [Super-administrador, Dirección, Coordinación, Secretaría, Caja, Docente, Prefectura, Orientación, Alumno, Tutor]
+  - type: input
+    id: version
+    attributes:
+      label: Commit o versión

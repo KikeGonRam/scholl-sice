@@ -1,185 +1,112 @@
-# SICE - Plataforma de Gestion Escolar
+# SICE
 
-SICE es una plataforma de administracion escolar construida con Laravel 12 + Inertia.js v2 + Vue 3.
+[![CI](https://github.com/KikeGonRam/scholl-sice/actions/workflows/ci.yml/badge.svg)](https://github.com/KikeGonRam/scholl-sice/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/KikeGonRam/scholl-sice/actions/workflows/codeql.yml/badge.svg)](https://github.com/KikeGonRam/scholl-sice/actions/workflows/codeql.yml)
+[![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777bb4)](https://www.php.net)
+[![Laravel 12](https://img.shields.io/badge/Laravel-12-ff2d20)](https://laravel.com)
+[![Vue 3](https://img.shields.io/badge/Vue-3-42b883)](https://vuejs.org)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
-Esta pensada para multiples escuelas (rutas bajo `s/{school}`) y dashboards por rol (Super Admin, Admin de Escuela, Docente, Cajero, Coordinador, Secretaria, Prefecto, Orientador, Alumno, Tutor/Padre).
+Sistema web de control escolar para varias escuelas en una sola instalación: alumnos, grupos, calificaciones, asistencia, cobranza y comunicados, con un panel distinto para cada puesto y portales para alumnos y tutores.
 
-## Etiquetas
+![Panel de dirección](docs/capturas/panel-direccion.png)
 
-Tecnologias: [Laravel](https://laravel.com) [PHP](https://www.php.net) [Inertia.js](https://inertiajs.com) [Vue](https://vuejs.org) [Tailwind CSS](https://tailwindcss.com) [Vite](https://vitejs.dev) [MySQL](https://www.mysql.com) [Redis](https://redis.io) [Docker](https://www.docker.com) [Nginx](https://nginx.org) [Fortify](https://laravel.com/docs/12.x/fortify) [Sanctum](https://laravel.com/docs/12.x/sanctum) [Ziggy](https://github.com/tighten/ziggy) [Spatie Permission](https://spatie.be/docs/laravel-permission) [Mailpit](https://github.com/axllent/mailpit) [phpMyAdmin](https://www.phpmyadmin.net) [Laravel Pint](https://laravel.com/docs/12.x/pint)
+## Qué hace
 
-Herramientas de apoyo (opcionales): [Codex](https://github.com/openai/codex) [GitHub Copilot](https://github.com/features/copilot) [Gemini](https://ai.google.dev/gemini-api) [Qwen](https://github.com/QwenLM/Qwen)
+- **Control escolar:** ciclos, periodos, materias, grupos, horarios, docentes y expediente de cada alumno.
+- **Calificaciones:** captura por materia y periodo, rubros con peso, promedios, cierre de periodos y boleta en PDF.
+- **Asistencia:** lista diaria por materia o por grupo, retardos, justificantes y reporte por periodo.
+- **Cobranza:** conceptos, cargos por alumno o para toda la escuela, becas, pagos parciales, recibos y reporte de ingresos.
+- **Comunicación:** comunicados por público, con conteo de lecturas, y mensajes.
+- **Varias escuelas:** cada una con su configuración y sus datos separados, administradas desde un panel general.
 
-## Stack Tecnologico
+## Capturas
 
-- Backend: Laravel 12, PHP 8.4
-- Autenticacion: Fortify (stack Jetstream), Sanctum
-- Roles y permisos: Spatie Laravel Permission
-- Frontend: Inertia.js v2, Vue 3, Tailwind CSS v3, Ziggy
-- Infra: MySQL 8.4, Redis 7, Mailpit
-- Desarrollo: Docker Compose (PHP-FPM + Nginx + Node/Vite)
+| Calificaciones | Asistencia |
+| --- | --- |
+| ![Calificaciones por grupo](docs/capturas/calificaciones.png) | ![Lista de asistencia](docs/capturas/asistencia.png) |
+| **Estado de cuenta** | **Reporte de ingresos** |
+| ![Estado de cuenta](docs/capturas/estado-de-cuenta.png) | ![Reporte de ingresos](docs/capturas/reporte-ingresos.png) |
+| **Alumnos** | **Portal de tutores** |
+| ![Listado de alumnos](docs/capturas/alumnos.png) | ![Portal de tutores](docs/capturas/portal-tutor.png) |
 
-## Requisitos (sin Docker)
+El portal del alumno está pensado para el celular:
 
-- PHP 8.4+
-- Composer 2+
-- Node 20+
-- MySQL 8.4+
-- Redis 7+
+<p>
+  <img src="docs/capturas/alumno-inicio.png" width="24%" alt="Inicio del alumno">
+  <img src="docs/capturas/alumno-calificaciones.png" width="24%" alt="Calificaciones del alumno">
+  <img src="docs/capturas/alumno-horario.png" width="24%" alt="Horario del alumno">
+  <img src="docs/capturas/alumno-pagos.png" width="24%" alt="Pagos del alumno">
+</p>
 
-## Instalacion Local (sin Docker)
+Hay más en [docs/capturas](docs/capturas). Todas las personas que aparecen son inventadas.
 
-1. Instalar dependencias:
+## Empezar con Docker
 
-```bash
-composer install
-npm install
-```
-
-2. Preparar el entorno:
-
-```bash
-cp .env.example .env
-php artisan key:generate
-```
-
-3. Ejecutar migraciones:
-
-```bash
-php artisan migrate
-```
-
-4. Levantar servicios de desarrollo:
+Requiere Docker con Compose v2 y una terminal `sh` (en Windows, Git Bash o WSL).
 
 ```bash
-php artisan serve
-php artisan queue:work
-npm run dev
-```
-
-## Stack Docker
-
-Este repositorio incluye un stack completo local:
-
-- `app` (PHP-FPM 8.4)
-- `nginx`
-- `mysql` (8.4)
-- `redis`
-- `mailpit`
-- `phpmyadmin`
-- `node` (Vite)
-
-### Inicio Rapido
-
-Recomendado (multi-plataforma):
-
-```bash
-cp .env.docker .env
-docker compose up -d --build
-docker compose exec app composer install --no-interaction
-docker compose exec node npm install --no-audit --no-fund
-docker compose exec app php artisan key:generate --force
-docker compose exec app php artisan migrate --force
-```
-
-Instalacion por script (requiere `sh`, por ejemplo Git Bash/WSL en Windows):
-
-```bash
-cp .env.docker .env
+git clone https://github.com/KikeGonRam/scholl-sice.git
+cd scholl-sice
 sh scripts/install.sh
 ```
 
-O con Makefile:
+El script crea el `.env` si no existe, levanta los contenedores, instala las dependencias y carga una escuela de ejemplo. Al terminar, abre <http://localhost:8080>.
+
+Para instalarlo sin Docker, consulta la [guía de instalación](docs/instalacion.md).
+
+## Cuentas de ejemplo
+
+Solo existen fuera de producción. Todas usan la contraseña `password`.
+
+| Puesto | Correo |
+| --- | --- |
+| Super-administrador | `admin@sice.test` |
+| Dirección | `admin.escuela@sice.test` |
+| Coordinación | `coordinator.demo@sice.test` |
+| Secretaría | `secretary.demo@sice.test` |
+| Caja | `cashier.demo@sice.test` |
+| Docente | `teacher.demo@sice.test` |
+| Prefectura | `prefect.demo@sice.test` |
+| Orientación | `counselor.demo@sice.test` |
+| Alumno | `alumno.demo@sice.test` |
+| Tutor | `tutor.demo@sice.test` |
+
+## Tecnologías
+
+| Parte | Herramientas |
+| --- | --- |
+| Servidor | Laravel 12, PHP 8.4, Fortify, Jetstream, Sanctum, Spatie Permission |
+| Interfaz | Vue 3 con TypeScript, Inertia 2, Tailwind CSS 3, Reka UI |
+| Datos | MySQL 8.4, Redis 7 |
+| Calidad | PHPUnit, Playwright, vue-tsc, Pint, CodeQL, GitHub Actions |
+
+## Pruebas
 
 ```bash
-cp .env.docker .env
-make up
-make install
-make key
-make migrate
+php artisan test       # permisos, módulos y cobranza (SQLite en memoria)
+npm run typecheck      # tipos de Vue y TypeScript
+npm run test:e2e       # recorrido de todas las páginas en un navegador
 ```
 
-`APP_KEY` no se incluye en el repositorio: `key:generate` crea una distinta en el `.env` de cada instalacion.
-MySQL, Redis, phpMyAdmin y Mailpit solo aceptan conexiones desde esta misma computadora (`127.0.0.1`).
+En cada cambio, GitHub Actions las repite con MySQL y SQLite, exige al menos 85 % de cobertura y revisa dependencias con vulnerabilidades. El detalle está en [docs/pruebas.md](docs/pruebas.md).
 
-### Endpoints
+## Documentación
 
-- App: http://localhost:8080
-- phpMyAdmin: http://localhost:8082
-- Mailpit: http://localhost:8025
-- Vite: http://localhost:5173
-- MySQL (host): `127.0.0.1:3307` (contenedor: 3306)
-- Redis (host): `127.0.0.1:6380` (contenedor: 6379)
+- [Instalación](docs/instalacion.md)
+- [Arquitectura](docs/arquitectura.md)
+- [Seguridad y permisos por rol](docs/seguridad.md)
+- [Pruebas](docs/pruebas.md)
+- [Puesta en producción](docs/despliegue.md)
+- [Cómo contribuir](CONTRIBUTING.md) · [Reportar una vulnerabilidad](SECURITY.md) · [Cambios](CHANGELOG.md)
 
-### Comandos Docker Comunes
+## Pendiente
 
-```bash
-make up
-make down
-make logs
-make shell
-make test
-```
+- Los docentes pueden recibir mensajes, pero todavía no tienen pantalla para responderlos.
+- No hay pantalla para asignar materias y docentes a un grupo; hoy se hace desde la base de datos.
+- El recargo automático por pago tardío se guarda en el concepto, pero aún no se aplica.
+- La pestaña **Integraciones** de la configuración está reservada y no hace nada.
 
-### Comandos Artisan Comunes (Docker)
+## Licencia
 
-```bash
-docker compose exec -T app php artisan route:list
-docker compose exec -T app php artisan migrate --force
-docker compose exec -T app php artisan db:seed --force
-docker compose exec -T app php artisan test --compact
-```
-
-### Estilo de Codigo (PHP)
-
-```bash
-docker compose exec -T app vendor/bin/pint --dirty --format agent
-```
-
-## Perfil de Rendimiento (Prompt #14)
-
-Incluye:
-
-- Indices de alto impacto en migracion `2026_03_14_235657_add_performance_indexes_to_all_tables.php`
-- Seeder masivo `database/seeders/MassDataSeeder.php`
-- Seed pesado opcional via `.env`: `SEED_MASS_DATA=true`
-- Servicio cacheado de reportes de finanzas `CachedIncomeReportService`
-- Rate limiters:
-  - `reports`: 30 req/min
-  - `exports`: 10 req/min
-- Prevencion de lazy loading en no-produccion (`AppServiceProvider`)
-- Paginacion tipo cursor para mensajeria de alumnos
-- Componente reutilizable de paginacion UI
-
-### Ejecutar Seed Pesado
-
-```bash
-php artisan migrate:fresh
-SEED_MASS_DATA=true php artisan db:seed
-```
-
-### Chequeos Basicos de Performance
-
-```bash
-php artisan test tests/Unit/CachedIncomeReportServiceTest.php tests/Feature/RateLimiterTest.php
-php artisan route:list | grep throttle
-```
-
-## CI/CD
-
-Workflow de GitHub Actions: `.github/workflows/ci.yml`
-
-Pasos del pipeline:
-
-1. Setup de PHP y Node
-2. Levanta servicios MySQL + Redis
-3. Instala dependencias Composer y npm
-4. Ejecuta migraciones
-5. Corre el suite de tests
-6. Compila assets del frontend
-
-## Notas
-
-- `.env.example` usa Redis como cache por defecto.
-- En desarrollo local sin Docker, asegurate de tener Redis corriendo.
-- Algunas advertencias TypeScript existentes en composables son previas y no estan relacionadas a Docker/performance.
+[MIT](LICENSE)
