@@ -55,7 +55,7 @@ class CachedIncomeReportServiceTest extends TestCase
         $this->assertEquals(1500.0, (float) $summary->cash);
         $this->assertEquals(500.0, (float) $summary->card);
 
-        $cacheKey = 'finance:summary:' . $school->id . ':2025-01-01:2025-01-31';
+        $cacheKey = 'finance:summary:'.$school->id.':2025-01-01:2025-01-31';
         $this->assertTrue(Cache::has($cacheKey));
     }
 
@@ -85,6 +85,6 @@ class CachedIncomeReportServiceTest extends TestCase
         $count = $service->overdueCount($school->id);
 
         $this->assertSame(1, $count);
-        $this->assertTrue(Cache::has('finance:overdue:' . $school->id));
+        $this->assertTrue(Cache::has('finance:overdue:'.$school->id));
     }
 }

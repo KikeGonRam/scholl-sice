@@ -6,6 +6,7 @@ use App\Models\School;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\SchoolWorld;
 use Tests\TestCase;
 
 class TeacherShowTest extends TestCase
@@ -18,6 +19,9 @@ class TeacherShowTest extends TestCase
         $user = User::factory()->create([
             'school_id' => $school->id,
         ]);
+        SchoolWorld::roles();
+        $user->assignRole('coordinator');
+
         $teacher = Teacher::factory()->create([
             'school_id' => $school->id,
         ]);
