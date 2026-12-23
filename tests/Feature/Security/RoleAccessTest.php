@@ -4,7 +4,9 @@ namespace Tests\Feature\Security;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Middleware\RoleMiddleware;
 use Tests\Support\SchoolWorld;
 use Tests\TestCase;
 
@@ -144,5 +146,17 @@ class RoleAccessTest extends TestCase
     public function test_the_mcp_server_requires_a_session(): void
     {
         $this->postJson('/sice', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->assertUnauthorized();
+    }
+
+    public function test_every_private_area_route_requires_a_role(): void
+    {
+        $open = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($route) => preg_match('#^(s/|admin|student|parent)#', $route->uri()))
+            ->reject(fn ($route) => collect(Route::gatherRouteMiddleware($route))
+                ->contains(fn ($m) => is_string($m) && str_starts_with($m, RoleMiddleware::class)))
+            ->map(fn ($route) => implode('|', $route->methods()).' '.$route->uri());
+
+        $this->assertSame([], $open->values()->all());
+        $this->assertFalse(Route::has('storage.local'));
     }
 }
