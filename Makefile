@@ -1,4 +1,4 @@
-.PHONY: up down build shell migrate fresh seed test logs queue install restart
+.PHONY: up down build shell key migrate fresh seed test logs queue install restart
 
 up:
 	docker compose up -d
@@ -22,6 +22,9 @@ install:
 deps:
 	docker compose exec app composer install
 	docker compose exec node npm ci
+
+key:
+	docker compose exec app php artisan key:generate --force
 
 migrate:
 	docker compose exec app php artisan migrate --force

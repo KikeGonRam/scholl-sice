@@ -92,10 +92,15 @@ sh scripts/install.sh
 O con Makefile:
 
 ```bash
+cp .env.docker .env
 make up
 make install
+make key
 make migrate
 ```
+
+`APP_KEY` no se incluye en el repositorio: `key:generate` crea una distinta en el `.env` de cada instalacion.
+MySQL, Redis, phpMyAdmin y Mailpit solo aceptan conexiones desde esta misma computadora (`127.0.0.1`).
 
 ### Endpoints
 
