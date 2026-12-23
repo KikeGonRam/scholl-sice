@@ -70,4 +70,4 @@ Para probar con mucho volumen, usa `SEED_MASS_DATA=true` en el `.env` antes de s
 | El recibo en PDF tarda en aparecer | Falta un trabajador de la cola: `php artisan queue:work` |
 | Las pruebas afectan tu base de datos | Tienes la configuración en caché: `php artisan config:clear` |
 
-El proyecto usa npm. `pnpm-lock.yaml` se conserva, pero la referencia es `package-lock.json`.
+El proyecto usa npm; las versiones exactas están en `package-lock.json`.

@@ -44,6 +44,10 @@
 - Integración continua con MySQL, navegador, CodeQL y revisión de dependencias.
 - Documentación con capturas.
 
+### Eliminado
+
+- Archivos sin uso: `pnpm-lock.yaml`, `resources/js/ziggy.js`, `Pages/Dashboard.vue` y `Components/Welcome.vue`.
+
 ## 1.0.0
 
 Primera versión.
