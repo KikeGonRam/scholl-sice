@@ -3,6 +3,7 @@
 namespace Tests\Feature\Qa;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\SchoolWorld;
@@ -160,5 +161,24 @@ class PagesSmokeTest extends TestCase
             fn (array $m): string => (string) $this->world->{$m[1]}->getRouteKey(),
             $uri
         );
+    }
+
+    /** Vite une a veces el archivo de una página con otro y deja de listarlo. */
+    public function test_a_page_opens_when_vite_merged_its_file_into_another(): void
+    {
+        $public = sys_get_temp_dir().'/sice-'.uniqid();
+        File::ensureDirectoryExists("{$public}/build");
+        File::put("{$public}/build/manifest.json", json_encode([
+            'resources/js/app.js' => ['file' => 'assets/app.js', 'src' => 'resources/js/app.js', 'isEntry' => true],
+        ]));
+
+        $this->app->usePublicPath($public);
+        $this->withVite();
+
+        try {
+            $this->get('/login')->assertOk()->assertSee('assets/app.js');
+        } finally {
+            File::deleteDirectory($public);
+        }
     }
 }

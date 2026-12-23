@@ -27,6 +27,7 @@
 - La aplicación no compilaba en Linux por mayúsculas en las rutas de los componentes.
 - Dar de alta un ciclo escolar siempre terminaba en error.
 - Las becas se aplicaban distinto en el cargo manual y en el masivo, y los cargos cancelados sumaban en los saldos.
+- Una página podía dar error 500 según cómo Vite agrupara los archivos al compilar.
 - El portal del alumno mostraba 0 % de asistencia.
 - No se podía elegir el rol al crear un usuario ni la escala de calificación.
 - Las migas de pan y los avisos de confirmación no aparecían.
