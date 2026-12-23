@@ -2,87 +2,209 @@ name: CI
 
 on:
   push:
-    branches: ["main", "develop"]
   pull_request:
-    branches: ["*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.4'
+  NODE_VERSION: '22'
+  PHP_EXTENSIONS: mbstring, bcmath, intl, gd, exif, zip, pdo_mysql, pdo_sqlite, redis
 
 jobs:
-  test:
+  estilo:
+    name: Estilo (Pint)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+      - run: composer validate --strict
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - run: vendor/bin/pint --test
 
+  php:
+    name: Pruebas PHP (${{ matrix.db }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [mysql, sqlite]
+    services:
+      mysql:
+        # Con SQLite no hace falta: una imagen vacía hace que GitHub omita el servicio.
+        image: ${{ matrix.db == 'mysql' && 'mysql:8.4' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: sice_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DB_CONNECTION: ${{ matrix.db }}
+      DB_DATABASE: ${{ matrix.db == 'mysql' && 'sice_test' || ':memory:' }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: ${{ matrix.db == 'mysql' && 'pcov' || 'none' }}
+      - run: cp .env.example .env
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: php artisan key:generate
+      - name: Pruebas
+        if: matrix.db == 'sqlite'
+        run: php artisan test
+      - name: Pruebas con cobertura mínima
+        if: matrix.db == 'mysql'
+        run: php artisan test --coverage --min=85
+
+  frontend:
+    name: Tipos y compilación
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      # Vite toma ziggy-js de vendor/.
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend
+          path: public/build
+          retention-days: 1
+
+  navegador:
+    name: Pruebas en navegador
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       mysql:
         image: mysql:8.4
         env:
           MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: sice_test
-          MYSQL_USER: sice
-          MYSQL_PASSWORD: sice
+          MYSQL_DATABASE: sice
         ports:
           - 3306:3306
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=10
-
+          --health-retries=20
       redis:
         image: redis:7-alpine
         ports:
           - 6379:6379
-
+        options: --health-cmd="redis-cli ping" --health-interval=5s --health-retries=10
+    env:
+      APP_URL: http://127.0.0.1:8000
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: sice
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      CACHE_STORE: redis
+      SESSION_DRIVER: database
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: log
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
-          extensions: mbstring, bcmath, intl, pdo_mysql, redis
-          tools: composer:v2
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Copy environment
-        run: cp .env.example .env
-
-      - name: Install PHP dependencies
-        run: composer install --no-interaction --prefer-dist
-
-      - name: Install JS dependencies
-        run: npm ci
-
-      - name: Generate app key
-        run: php artisan key:generate
-
-      - name: Run migrations
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend
+          path: public/build
+      - run: cp .env.example .env
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Preparar la escuela demo
+        run: |
+          php artisan key:generate
+          php artisan storage:link
+          php artisan migrate:fresh --seed --force
+      - name: Levantar la aplicación
+        run: |
+          PHP_CLI_SERVER_WORKERS=8 php artisan serve --no-reload > storage/logs/serve.log 2>&1 &
+          timeout 30 sh -c 'until curl -fsS http://127.0.0.1:8000/up > /dev/null; do sleep 1; done'
+      - run: npm run test:e2e
         env:
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: sice_test
-          DB_USERNAME: root
-          DB_PASSWORD: root
-        run: php artisan migrate --force
+          E2E_BASE_URL: http://127.0.0.1:8000
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reporte-navegador
+          path: |
+            storage/logs/*.log
+            storage/logs/e2e
+            storage/logs/e2e-report
+          retention-days: 7
 
-      - name: Run tests
-        env:
-          APP_ENV: testing
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: sice_test
-          DB_USERNAME: root
-          DB_PASSWORD: root
-          CACHE_STORE: array
-          SESSION_DRIVER: array
-          QUEUE_CONNECTION: sync
-        run: php artisan test
+  dependencias:
+    name: Vulnerabilidades conocidas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: composer audit --locked
+      - run: npm audit --audit-level=high
 
-      - name: Build frontend
-        run: npm run build
+  docker:
+    name: Imagen de Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose config --quiet
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
