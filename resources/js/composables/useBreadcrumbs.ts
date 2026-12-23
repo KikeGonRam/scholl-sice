@@ -2,17 +2,21 @@ import { usePage } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import type { NavItem } from '@/types/models'
 
+// La página las define y el menú superior las pinta: el estado es compartido.
+// Se guarda la ruta para no mostrar las de la página anterior.
+const manual = ref<{ path: string; items: NavItem[] } | null>(null)
+
 export function useBreadcrumbs() {
     const page = usePage()
-    const manualBreadcrumbs = ref<NavItem[] | null>(null)
+    const path = () => page.url.split('?')[0]
 
     const breadcrumbs = computed<NavItem[]>(() => {
-        if (manualBreadcrumbs.value) {
-            return manualBreadcrumbs.value
-        }
-
         const routeName = page.props.ziggy?.route as string | undefined
-        const crumbs: NavItem[] = [{ label: 'Inicio', href: route('admin.dashboard') }]
+        const crumbs: NavItem[] = [{ label: 'Inicio', href: route('dashboard') }]
+
+        if (manual.value?.path === path()) {
+            return [...crumbs, ...manual.value.items]
+        }
 
         if (!routeName) return crumbs
 
@@ -39,7 +43,7 @@ export function useBreadcrumbs() {
     })
 
     function setBreadcrumbs(items: NavItem[]) {
-        manualBreadcrumbs.value = items
+        manual.value = { path: path(), items }
     }
 
     return { breadcrumbs, setBreadcrumbs }

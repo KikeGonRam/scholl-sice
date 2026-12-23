@@ -2,26 +2,26 @@
 import { computed, onMounted, ref } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
 import {
     Table, TableBody, TableCell,
     TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 import {
     Dialog, DialogContent, DialogFooter,
     DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import { Textarea } from '@/components/ui/textarea'
+} from '@/Components/ui/dialog'
+import { Checkbox } from '@/Components/ui/checkbox'
+import { Input } from '@/Components/ui/input'
+import { Label } from '@/Components/ui/label'
+import { Separator } from '@/Components/ui/separator'
+import { Textarea } from '@/Components/ui/textarea'
 import {
     Select, SelectContent, SelectItem,
     SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import { Pencil, UserX, UserCheck, Trash2, Plus } from 'lucide-vue-next'
 import type { Student } from '@/types'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
@@ -114,8 +114,8 @@ const genderLabel = computed(() => {
     return map[props.student.gender] ?? props.student.gender
 })
 
-function downloadUrl(path: string) {
-    return `/storage/${path}`
+function downloadUrl(document: string) {
+    return route('school.students.documents.show', [props.school.slug, props.student.id, document])
 }
 </script>
 
@@ -153,16 +153,16 @@ function downloadUrl(path: string) {
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
-                <Button variant="outline" as-child>
+                <Button v-if="$can('enrollment')" variant="outline" as-child>
                     <Link :href="route('school.students.edit', { school: school.slug, student: student.id })">
                         <Pencil class="size-4 mr-2" /> Editar
                     </Link>
                 </Button>
-                <Button variant="outline" :disabled="isProcessing" @click="toggleStatus(student.id)">
+                <Button v-if="$can('enrollment')" variant="outline" :disabled="isProcessing" @click="toggleStatus(student.id)">
                     <component :is="student.status === 'active' ? UserX : UserCheck" class="size-4 mr-2" />
                     {{ student.status === 'active' ? 'Dar de baja' : 'Reactivar' }}
                 </Button>
-                <Button variant="destructive" :disabled="isProcessing" @click="deleteStudent(student.id, student.full_name)">
+                <Button v-if="$can('enrollment')" variant="destructive" :disabled="isProcessing" @click="deleteStudent(student.id, student.full_name)">
                     <Trash2 class="size-4 mr-2" /> Eliminar
                 </Button>
             </div>
@@ -201,10 +201,10 @@ function downloadUrl(path: string) {
             <Card>
                 <CardHeader><CardTitle>Documentos</CardTitle></CardHeader>
                 <CardContent>
-                    <div v-if="Object.keys(student.documents).length" class="space-y-2 text-sm">
-                        <div v-for="(path, name) in student.documents" :key="name" class="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-                            <span class="capitalize">{{ name.replace('_', ' ') }}</span>
-                            <a :href="downloadUrl(path)" target="_blank" class="text-primary hover:underline">Descargar</a>
+                    <div v-if="student.documents.length" class="space-y-2 text-sm">
+                        <div v-for="name in student.documents" :key="name" class="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+                            <span class="capitalize">{{ name.replaceAll('_', ' ') }}</span>
+                            <a v-if="$can('enrollment')" :href="downloadUrl(name)" class="text-primary hover:underline">Descargar</a>
                         </div>
                     </div>
                     <p v-else class="text-sm text-muted-foreground">Sin documentos registrados.</p>
@@ -215,7 +215,7 @@ function downloadUrl(path: string) {
         <Card>
             <CardHeader class="flex flex-row items-center justify-between gap-3">
                 <CardTitle>Tutores / Padres de familia</CardTitle>
-                <Button size="sm" @click="guardianDialogOpen = true">
+                <Button v-if="$can('enrollment')" size="sm" @click="guardianDialogOpen = true">
                     <Plus class="size-4 mr-2" /> Agregar tutor
                 </Button>
             </CardHeader>
@@ -235,7 +235,7 @@ function downloadUrl(path: string) {
                         <TableBody>
                             <TableRow v-for="guardian in student.guardians" :key="guardian.id">
                                 <TableCell class="font-medium">{{ guardian.full_name }}</TableCell>
-                                <TableCell class="capitalize">{{ guardian.relationship }}</TableCell>
+                                <TableCell class="capitalize">{{ $label(guardian.relationship) }}</TableCell>
                                 <TableCell>{{ guardian.phone ?? '—' }}</TableCell>
                                 <TableCell>{{ guardian.email ?? '—' }}</TableCell>
                                 <TableCell>
@@ -243,7 +243,7 @@ function downloadUrl(path: string) {
                                     <span v-else>—</span>
                                 </TableCell>
                                 <TableCell>
-                                    <Button variant="ghost" size="sm" @click="removeGuardian(student.id, guardian.id)">
+                                    <Button v-if="$can('enrollment')" variant="ghost" size="sm" @click="removeGuardian(student.id, guardian.id)">
                                         <Trash2 class="size-4 mr-2" /> Eliminar
                                     </Button>
                                 </TableCell>

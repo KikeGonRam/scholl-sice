@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent } from '@/Components/ui/card'
+import { Avatar, AvatarFallback, AvatarImage } from '@/Components/ui/avatar'
 import {
     Eye, Pencil,
     UserX, UserCheck, Trash2,
@@ -59,7 +59,7 @@ function initials(name: string | null | undefined): string {
                         :alt="student.full_name"
                     />
                     <AvatarFallback
-                        class="rounded-xl bg-primary/10 text-primary text-xl font-bold"
+                        class="flex size-full items-center justify-center bg-primary/10 text-primary text-xl font-bold"
                     >
                         {{ initials(student.full_name) }}
                     </AvatarFallback>
@@ -112,7 +112,7 @@ function initials(name: string | null | undefined): string {
                     </Link>
                 </Button>
 
-                <Button variant="ghost" size="icon" class="size-7 shrink-0" as-child>
+                <Button v-if="$can('enrollment')" variant="ghost" size="icon" class="size-7 shrink-0" as-child>
                     <Link :href="route('school.students.edit', {
                         school: schoolSlug, student: student.id
                     })">

@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import StudentLayout from '@/Layouts/StudentLayout.vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
 
 defineOptions({ layout: StudentLayout })
 
@@ -108,7 +108,7 @@ function attendanceColor(value: number): string {
                 </CardContent>
             </Card>
             <Card>
-                <CardHeader class="pb-2"><CardTitle class="text-xs">Faltas acumuladas</CardTitle></CardHeader>
+                <CardHeader class="pb-2"><CardTitle class="text-xs">Faltas del mes</CardTitle></CardHeader>
                 <CardContent>
                     <p class="text-2xl font-bold" :class="absences > 3 ? 'text-rose-600' : 'text-foreground'">{{ absences }}</p>
                 </CardContent>
@@ -116,7 +116,7 @@ function attendanceColor(value: number): string {
             <Card>
                 <CardHeader class="pb-2"><CardTitle class="text-xs">Saldo pendiente</CardTitle></CardHeader>
                 <CardContent>
-                    <p class="text-2xl font-bold" :class="Number(totalDebt) > 0 ? 'text-amber-600' : 'text-foreground'">${{ Number(totalDebt).toFixed(2) }}</p>
+                    <p class="text-2xl font-bold" :class="Number(totalDebt) > 0 ? 'text-amber-600' : 'text-foreground'">{{ $money(totalDebt) }}</p>
                 </CardContent>
             </Card>
             <Card>

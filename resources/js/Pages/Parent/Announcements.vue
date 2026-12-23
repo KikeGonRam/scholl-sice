@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, router } from '@inertiajs/vue3'
 import ParentLayout from '@/Layouts/ParentLayout.vue'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
 import { Megaphone, Calendar, User } from 'lucide-vue-next'
+import { parseDate } from '@/lib/dates'
 
 defineOptions({ layout: ParentLayout })
 
@@ -13,7 +14,7 @@ const props = defineProps<{
 }>()
 
 function formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('es-ES', {
+    return parseDate(dateString).toLocaleDateString('es-MX', {
         year: 'numeric',
         month: 'long',
         day: 'numeric'
@@ -43,18 +44,18 @@ function getTypeLabel(type: string): string {
 </script>
 
 <template>
-    <Head title="Avisos y Anuncios" />
+    <Head title="Avisos y Comunicados" />
 
     <div class="space-y-6">
         <!-- Header -->
         <div>
-            <h1 class="text-2xl font-semibold tracking-tight">Avisos y Anuncios</h1>
+            <h1 class="text-2xl font-semibold tracking-tight">Avisos y Comunicados</h1>
             <p class="text-sm text-muted-foreground mt-1">
                 Comunicados de las escuelas de tus hijos
             </p>
         </div>
 
-        <!-- Lista de anuncios -->
+        <!-- Lista de comunicados -->
         <div class="grid grid-cols-1 gap-4">
             <Card v-for="announcement in announcements.data" :key="announcement.id">
                 <CardHeader>
@@ -80,6 +81,9 @@ function getTypeLabel(type: string): string {
                         </span>
                     </CardDescription>
                 </CardHeader>
+                <CardContent>
+                    <p class="text-sm whitespace-pre-line">{{ announcement.content }}</p>
+                </CardContent>
             </Card>
         </div>
 
@@ -96,23 +100,13 @@ function getTypeLabel(type: string): string {
             </Button>
         </div>
 
-        <!-- Sin anuncios -->
+        <!-- Sin comunicados -->
         <div v-if="announcements.total === 0" class="rounded-lg border border-dashed p-8 text-center">
             <Megaphone class="mx-auto size-12 text-muted-foreground" />
-            <h3 class="mt-4 text-lg font-semibold">No hay anuncios</h3>
+            <h3 class="mt-4 text-lg font-semibold">No hay comunicados</h3>
             <p class="text-muted-foreground mt-1">
                 No hay comunicados disponibles en este momento
             </p>
         </div>
     </div>
 </template>
-
-<script lang="ts">
-import { router } from '@inertiajs/vue3'
-
-export default {
-    setup() {
-        return { router }
-    }
-}
-</script>

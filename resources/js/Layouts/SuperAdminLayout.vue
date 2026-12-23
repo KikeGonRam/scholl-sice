@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppSidebar from '@/Components/Layout/AppSidebar.vue'
 import AppTopbar from '@/Components/Layout/AppTopbar.vue'
-import { Toaster } from '@/components/ui/sonner'
+import { Toaster } from '@/Components/ui/sonner'
 import { usePage } from '@inertiajs/vue3'
 import { computed, onMounted } from 'vue'
 

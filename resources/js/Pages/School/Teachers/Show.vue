@@ -2,9 +2,9 @@
 import { computed, onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
 import { Pencil, Trash2 } from 'lucide-vue-next'
 import type { Teacher } from '@/types'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
@@ -77,16 +77,16 @@ function initials(name: string | null | undefined): string {
                     <h1 class="text-2xl font-semibold tracking-tight">{{ teacher.full_name }}</h1>
                     <p class="text-sm text-muted-foreground">{{ teacher.specialty ?? 'Sin especialidad' }}</p>
                     <div class="flex gap-2 mt-2">
-                        <Badge :variant="teacher.status === 'active' ? 'default' : (teacher.status === 'withdrawn' ? 'destructive' : 'secondary')">{{ teacher.status }}</Badge>
+                        <Badge :variant="teacher.status === 'active' ? 'default' : (teacher.status === 'withdrawn' ? 'destructive' : 'secondary')">{{ $label(teacher.status) }}</Badge>
                         <Badge variant="outline">{{ contractLabel }}</Badge>
                     </div>
                 </div>
             </div>
             <div class="flex gap-2">
-                <Button variant="outline" as-child>
+                <Button v-if="$can('enrollment')" variant="outline" as-child>
                     <Link :href="route('school.teachers.edit', { school: school.slug, teacher: teacher.id })"><Pencil class="size-4 mr-2" /> Editar</Link>
                 </Button>
-                <Button variant="destructive" @click="removeTeacher"><Trash2 class="size-4 mr-2" /> Eliminar</Button>
+                <Button v-if="$can('enrollment')" variant="destructive" @click="removeTeacher"><Trash2 class="size-4 mr-2" /> Eliminar</Button>
             </div>
         </div>
 

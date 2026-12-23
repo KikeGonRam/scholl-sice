@@ -1,4 +1,4 @@
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 type Appearance = 'light' | 'dark' | 'system'
 
@@ -32,7 +32,20 @@ export function useAppearance() {
         applyTheme(value)
     }
 
+    const isDark = computed(() =>
+        appearance.value === 'dark' ||
+        (appearance.value === 'system'
+            && typeof window !== 'undefined'
+            && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    )
+
+    function toggleAppearance() {
+        updateAppearance(isDark.value ? 'light' : 'dark')
+    }
+
     return {
+        isDark,
+        toggleAppearance,
         appearance,
         updateAppearance,
         theme: appearance,

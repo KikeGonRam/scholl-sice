@@ -1,23 +1,24 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Input } from '@/Components/ui/input'
+import { Label } from '@/Components/ui/label'
+import { literalGrade } from '@/lib/grades'
+import { Badge } from '@/Components/ui/badge'
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import { ArrowLeft, Save, Lock, Unlock } from 'lucide-vue-next'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import type { Student, Period } from '@/types'
+import { formatDate } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -25,13 +26,13 @@ const props = defineProps<{
     school: { id: number; name: string; slug: string; logo_url?: string | null }
     groupSubject: {
         id: number
-        group: { id: number; name: string; grade: string; schoolYear: { id: number; name: string } }
+        group: { id: number; name: string; grade: string; school_year: { id: number; name: string } }
         subject: { id: number; name: string; code?: string }
         teacher: { id: number; first_name: string; last_name: string } | null
     }
-    students: Array<Student & { user?: { email?: string } }>
+    students: Student[]
     periods: Period[]
-    gradingConfig: { scale_type: string; min_score: number; max_score: number; min_passing?: number }
+    gradingConfig: { scale_type: string; min_score: number; max_score: number; min_passing: number }
     rubrics: Array<{ id: number; name: string; weight: number; description?: string }>
     existingGrades: Record<number, {
         id: number
@@ -59,7 +60,6 @@ const grades = ref<Record<number, {
     final_score: string
     literal_grade: string
     rubric_scores: Record<string, number>
-    notes: string
 }>>({})
 
 // Inicializar calificaciones
@@ -69,7 +69,6 @@ props.students.forEach(student => {
         final_score: existing?.final_score?.toString() ?? '',
         literal_grade: existing?.literal_grade ?? '',
         rubric_scores: existing?.rubric_scores ?? {},
-        notes: '',
     }
 })
 
@@ -82,20 +81,10 @@ const selectedPeriodData = computed(() => {
     return props.periods.find(p => p.id === parseInt(selectedPeriod.value))
 })
 
-function calculateLiteralGrade(score: number): string {
-    if (score >= 90) return 'A'
-    if (score >= 80) return 'B'
-    if (score >= 70) return 'C'
-    if (score >= 60) return 'D'
-    return 'F'
-}
-
 function onScoreChange(studentId: number, value: string) {
-    const numValue = parseFloat(value) || 0
-    grades.value[studentId].final_score = value
-    if (props.gradingConfig.scale_type === 'numeric_10') {
-        grades.value[studentId].literal_grade = calculateLiteralGrade(numValue * 10)
-    }
+    grades.value[studentId].literal_grade = value === ''
+        ? ''
+        : literalGrade(parseFloat(value), props.gradingConfig.max_score)
 }
 
 function saveGrades() {
@@ -126,6 +115,15 @@ function toggleLock() {
     router.patch(route('school.grades.lock-period', [props.school.slug, selectedPeriodData.value!.id]))
 }
 
+// Cada periodo tiene su propia captura: al cambiar se carga la que corresponde,
+// para no guardar calificaciones en el periodo equivocado.
+watch(selectedPeriod, (value) => {
+    router.get(route('school.grades.edit', props.school.slug), {
+        group_subject_id: props.groupSubject.id,
+        period_id: value,
+    }, { preserveScroll: true, preserveState: false })
+})
+
 function goBack() {
     router.get(route('school.grades.index', props.school.slug))
 }
@@ -147,12 +145,12 @@ function goBack() {
                     </h1>
                     <p class="text-sm text-muted-foreground mt-1">
                         {{ groupSubject.group.grade }}° "{{ groupSubject.group.name }}" - 
-                        {{ groupSubject.group.schoolYear.name }}
+                        {{ groupSubject.group.school_year.name }}
                     </p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <Button variant="outline" @click="toggleLock" :disabled="!selectedPeriodData">
+                <Button v-if="$can('planning')" variant="outline" @click="toggleLock" :disabled="!selectedPeriodData">
                     <Lock v-if="!periodLocked" class="size-4 mr-2" />
                     <Unlock v-else class="size-4 mr-2" />
                     {{ periodLocked ? 'Desbloquear' : 'Bloquear' }} período
@@ -185,8 +183,8 @@ function goBack() {
                     </SelectContent>
                 </Select>
                 <div v-if="selectedPeriodData" class="mt-2 text-sm text-muted-foreground">
-                    {{ new Date(selectedPeriodData.start_date).toLocaleDateString() }} - 
-                    {{ new Date(selectedPeriodData.end_date).toLocaleDateString() }}
+                    {{ formatDate(selectedPeriodData.start_date) }} - 
+                    {{ formatDate(selectedPeriodData.end_date) }}
                     <Badge v-if="periodLocked" variant="destructive" class="ml-2">
                         Cerrado
                     </Badge>
@@ -240,7 +238,7 @@ function goBack() {
                                 </p>
                             </div>
                             <Badge v-if="grades[student.id].final_score" 
-                                   :variant="parseFloat(grades[student.id].final_score) >= 6 ? 'default' : 'destructive'">
+                                   :variant="parseFloat(grades[student.id].final_score) >= gradingConfig.min_passing ? 'default' : 'destructive'">
                                 {{ grades[student.id].literal_grade || '-' }}
                             </Badge>
                         </div>
@@ -250,13 +248,13 @@ function goBack() {
                                 <Label>Calificación final</Label>
                                 <Input 
                                     type="number" 
-                                    min="0" 
-                                    max="10" 
+                                    :min="gradingConfig.min_score"
+                                    :max="gradingConfig.max_score"
                                     step="0.1"
                                     v-model="grades[student.id].final_score"
                                     @input="onScoreChange(student.id, ($event.target as HTMLInputElement).value)"
                                     :disabled="periodLocked"
-                                    placeholder="0-10"
+                                    :placeholder="`${gradingConfig.min_score}-${gradingConfig.max_score}`"
                                 />
                             </div>
                             
@@ -267,16 +265,6 @@ function goBack() {
                                     :disabled="periodLocked"
                                     placeholder="A, B, C..."
                                     maxlength="5"
-                                />
-                            </div>
-
-                            <div class="space-y-2 md:col-span-2">
-                                <Label>Notas</Label>
-                                <Textarea 
-                                    v-model="grades[student.id].notes"
-                                    :disabled="periodLocked"
-                                    placeholder="Observaciones..."
-                                    rows="1"
                                 />
                             </div>
                         </div>

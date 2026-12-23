@@ -17,7 +17,7 @@ const collapsed = ref(false)
 
 const navItems = computed(() => [
     {
-        label: 'Dashboard',
+        label: 'Inicio',
         href: route('admin.dashboard'),
         icon: LayoutDashboard,
         name: 'admin.dashboard',

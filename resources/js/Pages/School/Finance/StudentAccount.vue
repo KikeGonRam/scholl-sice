@@ -3,23 +3,26 @@ import { computed, onMounted, ref } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
-import StatCard from '@/Components/UI/StatCard.vue'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import StatCard from '@/Components/ui/StatCard.vue'
+import { Button } from '@/Components/ui/button'
+import { Badge } from '@/Components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 import {
     Dialog, DialogContent, DialogFooter,
     DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+} from '@/Components/ui/dialog'
+import { Input } from '@/Components/ui/input'
+import { Label } from '@/Components/ui/label'
+import { Textarea } from '@/Components/ui/textarea'
 import { Wallet, CreditCard, AlertTriangle } from 'lucide-vue-next'
 import type { Invoice } from '@/types'
+import { toDateInput } from '@/lib/dates'
+import InputError from '@/Components/InputError.vue'
+import Pagination from '@/Components/ui/Pagination.vue'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -35,6 +38,8 @@ interface StudentMini {
 
 interface PaginatedInvoices {
     data: Invoice[]
+    links: Array<{ url: string | null; label: string; active: boolean }>
+    last_page: number
 }
 
 const props = defineProps<{
@@ -43,7 +48,8 @@ const props = defineProps<{
     invoices: PaginatedInvoices
     totals: { total_charged: number; total_paid: number; total_balance: number }
     scholarships: any[]
-    schoolYears: Array<{ id: number; name: string }>
+    concepts: Array<{ id: number; name: string; amount: string }>
+    schoolYears: Array<{ id: number; name: string; is_current: boolean }>
     filters: { status?: string; year_id?: string }
 }>()
 
@@ -66,7 +72,7 @@ const selectedInvoice = ref<Invoice | null>(null)
 const paymentForm = useForm({
     amount: '',
     payment_method: 'cash',
-    paid_at: new Date().toISOString().slice(0, 10),
+    paid_at: toDateInput(),
     reference: '',
     notes: '',
 })
@@ -74,11 +80,10 @@ const paymentForm = useForm({
 const invoiceForm = useForm({
     student_id: String(props.student.id),
     fee_concept_id: '',
-    school_year_id: '',
-    period_id: '',
+    school_year_id: String(props.schoolYears.find((year) => year.is_current)?.id ?? ''),
     subtotal: '',
     surcharge_amount: 0,
-    due_date: new Date().toISOString().slice(0, 10),
+    due_date: toDateInput(),
     reference_month: '',
     notes: '',
 })
@@ -105,7 +110,7 @@ function submitPayment() {
 }
 
 function cancelInvoice(invoice: Invoice) {
-    if (!confirm(`Cancelar cargo ${invoice.folio}?`)) return
+    if (!confirm(`¿Cancelar el cargo ${invoice.folio}?`)) return
 
     useForm({}).patch(route('school.finance.invoices.cancel', {
         school: props.school.slug,
@@ -113,9 +118,15 @@ function cancelInvoice(invoice: Invoice) {
     }), { preserveScroll: true })
 }
 
+function useConceptAmount() {
+    const concept = props.concepts.find((item) => String(item.id) === invoiceForm.fee_concept_id)
+    if (concept) invoiceForm.subtotal = String(concept.amount)
+}
+
 function submitManualInvoice() {
     invoiceForm.post(route('school.finance.invoices.store', props.school.slug), {
         preserveScroll: true,
+        onSuccess: () => invoiceForm.reset(),
     })
 }
 
@@ -159,9 +170,9 @@ function receiptUrl(invoice: Invoice): string | null {
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <StatCard title="Total cargado" :value="Number(totals?.total_charged ?? 0).toFixed(2)" :icon-component="Wallet" />
-            <StatCard title="Total pagado" :value="Number(totals?.total_paid ?? 0).toFixed(2)" :icon-component="CreditCard" />
-            <StatCard title="Saldo pendiente" :value="Number(totals?.total_balance ?? 0).toFixed(2)" :icon-component="AlertTriangle" :color-class="balanceClass" />
+            <StatCard title="Total cargado" :value="$money(totals?.total_charged)" :icon-component="Wallet" />
+            <StatCard title="Total pagado" :value="$money(totals?.total_paid)" :icon-component="CreditCard" />
+            <StatCard title="Saldo pendiente" :value="$money(totals?.total_balance)" :icon-component="AlertTriangle" :color-class="balanceClass" />
         </div>
 
         <Card v-if="scholarships.length">
@@ -171,9 +182,9 @@ function receiptUrl(invoice: Invoice): string | null {
                     <p class="font-medium">{{ scholarship.name }}</p>
                     <p class="text-muted-foreground">
                         Concepto: {{ scholarship.fee_concept?.name ?? 'Todos' }} ·
-                        {{ scholarship.discount_percent }}% + ${{ scholarship.fixed_discount }}
+                        {{ scholarship.discount_percent }}% + {{ $money(scholarship.fixed_discount) }}
                     </p>
-                    <p class="text-muted-foreground">Vigencia: {{ scholarship.start_date }} - {{ scholarship.end_date ?? 'Sin fin' }}</p>
+                    <p class="text-muted-foreground">Vigencia: {{ $date(scholarship.start_date) }} - {{ scholarship.end_date ? $date(scholarship.end_date) : 'sin fin' }}</p>
                 </div>
             </CardContent>
         </Card>
@@ -182,39 +193,47 @@ function receiptUrl(invoice: Invoice): string | null {
             <CardHeader><CardTitle>Crear cargo manual</CardTitle></CardHeader>
             <CardContent class="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <div class="space-y-1.5">
-                    <Label>Concepto ID</Label>
-                    <Input v-model="invoiceForm.fee_concept_id" />
+                    <Label for="fee_concept_id">Concepto *</Label>
+                    <select id="fee_concept_id" v-model="invoiceForm.fee_concept_id" class="flex h-10 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" @change="useConceptAmount">
+                        <option value="" disabled>Selecciona</option>
+                        <option v-for="concept in concepts" :key="concept.id" :value="String(concept.id)">{{ concept.name }}</option>
+                    </select>
+                    <InputError :message="invoiceForm.errors.fee_concept_id" />
                 </div>
                 <div class="space-y-1.5">
-                    <Label>Ciclo ID</Label>
-                    <Input v-model="invoiceForm.school_year_id" />
+                    <Label for="school_year_id">Ciclo</Label>
+                    <select id="school_year_id" v-model="invoiceForm.school_year_id" class="flex h-10 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <option value="">Sin ciclo</option>
+                        <option v-for="year in schoolYears" :key="year.id" :value="String(year.id)">{{ year.name }}</option>
+                    </select>
+                    <InputError :message="invoiceForm.errors.school_year_id" />
                 </div>
                 <div class="space-y-1.5">
-                    <Label>Periodo ID</Label>
-                    <Input v-model="invoiceForm.period_id" />
+                    <Label for="subtotal">Importe *</Label>
+                    <Input id="subtotal" v-model="invoiceForm.subtotal" type="number" step="0.01" min="0" />
+                    <InputError :message="invoiceForm.errors.subtotal" />
                 </div>
                 <div class="space-y-1.5">
-                    <Label>Subtotal</Label>
-                    <Input v-model="invoiceForm.subtotal" type="number" step="0.01" min="0" />
+                    <Label for="surcharge_amount">Recargo</Label>
+                    <Input id="surcharge_amount" v-model.number="invoiceForm.surcharge_amount" type="number" step="0.01" min="0" />
+                    <InputError :message="invoiceForm.errors.surcharge_amount" />
                 </div>
                 <div class="space-y-1.5">
-                    <Label>Recargo</Label>
-                    <Input v-model.number="invoiceForm.surcharge_amount" type="number" step="0.01" min="0" />
+                    <Label for="due_date">Vencimiento *</Label>
+                    <Input id="due_date" v-model="invoiceForm.due_date" type="date" />
+                    <InputError :message="invoiceForm.errors.due_date" />
                 </div>
                 <div class="space-y-1.5">
-                    <Label>Vencimiento</Label>
-                    <Input v-model="invoiceForm.due_date" type="date" />
-                </div>
-                <div class="space-y-1.5">
-                    <Label>Mes referencia</Label>
-                    <Input v-model="invoiceForm.reference_month" placeholder="YYYY-MM" />
+                    <Label for="reference_month">Mes que se cobra</Label>
+                    <Input id="reference_month" v-model="invoiceForm.reference_month" type="month" />
+                    <InputError :message="invoiceForm.errors.reference_month" />
                 </div>
                 <div class="space-y-1.5 md:col-span-4">
                     <Label>Notas</Label>
                     <Textarea v-model="invoiceForm.notes" rows="2" />
                 </div>
                 <div class="md:col-span-4">
-                    <Button @click="submitManualInvoice">Registrar cargo</Button>
+                    <Button :disabled="invoiceForm.processing" @click="submitManualInvoice">Registrar cargo</Button>
                 </div>
             </CardContent>
         </Card>
@@ -224,7 +243,7 @@ function receiptUrl(invoice: Invoice): string | null {
                 v-model="statusFilter"
                 class="flex h-10 w-[180px] items-center rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-                <option value="" disabled>Estado</option>
+                <option value="">Todos los estados</option>
                 <option value="pending">Pendiente</option>
                 <option value="partial">Parcial</option>
                 <option value="paid">Pagado</option>
@@ -235,11 +254,14 @@ function receiptUrl(invoice: Invoice): string | null {
                 v-model="yearFilter"
                 class="flex h-10 w-[180px] items-center rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-                <option value="" disabled>Ciclo</option>
+                <option value="">Todos los ciclos</option>
                 <option v-for="year in schoolYears" :key="year.id" :value="String(year.id)">{{ year.name }}</option>
             </select>
             <Button variant="outline" as-child>
                 <Link :href="route('school.finance.student', { school: school.slug, student: student.id, status: statusFilter || undefined, year_id: yearFilter || undefined })">Aplicar filtros</Link>
+            </Button>
+            <Button variant="outline" as-child>
+                <a :href="route('school.reports.account-statement.pdf', [school.slug, student.id])">Estado de cuenta en PDF</a>
             </Button>
         </div>
 
@@ -263,12 +285,12 @@ function receiptUrl(invoice: Invoice): string | null {
                     <TableRow v-for="invoice in invoices.data" :key="invoice.id">
                         <TableCell class="font-medium">{{ invoice.folio }}</TableCell>
                         <TableCell>{{ invoice.fee_concept?.name ?? invoice.fee_concept_id }}</TableCell>
-                        <TableCell>${{ Number(invoice.subtotal).toFixed(2) }}</TableCell>
-                        <TableCell>${{ Number(invoice.discount_amount).toFixed(2) }}</TableCell>
-                        <TableCell>${{ Number(invoice.total).toFixed(2) }}</TableCell>
-                        <TableCell>${{ Number(invoice.paid_amount).toFixed(2) }}</TableCell>
-                        <TableCell>${{ Number(invoice.balance).toFixed(2) }}</TableCell>
-                        <TableCell>{{ invoice.due_date }}</TableCell>
+                        <TableCell>{{ $money(invoice.subtotal) }}</TableCell>
+                        <TableCell>{{ $money(invoice.discount_amount) }}</TableCell>
+                        <TableCell>{{ $money(invoice.total) }}</TableCell>
+                        <TableCell>{{ $money(invoice.paid_amount) }}</TableCell>
+                        <TableCell>{{ $money(invoice.balance) }}</TableCell>
+                        <TableCell>{{ $date(invoice.due_date) }}</TableCell>
                         <TableCell><Badge :variant="invoice.status === 'paid' ? 'default' : (invoice.status === 'overdue' ? 'destructive' : 'secondary')">{{ invoice.status_label }}</Badge></TableCell>
                         <TableCell>
                             <div class="flex gap-2">
@@ -280,7 +302,7 @@ function receiptUrl(invoice: Invoice): string | null {
                                     Registrar pago
                                 </Button>
                                 <Button
-                                    v-if="invoice.status !== 'paid'"
+                                    v-if="['pending','partial','overdue'].includes(invoice.status)"
                                     size="sm"
                                     variant="outline"
                                     @click="cancelInvoice(invoice)"
@@ -288,7 +310,7 @@ function receiptUrl(invoice: Invoice): string | null {
                                     Cancelar
                                 </Button>
                                 <a
-                                    v-if="invoice.status === 'paid' && receiptUrl(invoice)"
+                                    v-if="receiptUrl(invoice)"
                                     :href="receiptUrl(invoice) as string"
                                     class="text-sm text-primary hover:underline"
                                     target="_blank"
@@ -302,6 +324,7 @@ function receiptUrl(invoice: Invoice): string | null {
             </Table>
         </div>
 
+        <Pagination v-if="invoices.last_page > 1" :links="invoices.links" />
         <Dialog v-model:open="paymentDialog">
             <DialogContent>
                 <DialogHeader>
@@ -309,8 +332,9 @@ function receiptUrl(invoice: Invoice): string | null {
                 </DialogHeader>
                 <div class="space-y-3">
                     <div class="space-y-1.5">
-                        <Label>Monto *</Label>
-                        <Input v-model="paymentForm.amount" type="number" min="0.01" step="0.01" />
+                        <Label for="pago_amount">Monto *</Label>
+                        <Input id="pago_amount" v-model="paymentForm.amount" type="number" min="0.01" step="0.01" />
+                        <InputError :message="paymentForm.errors.amount" />
                         <p class="text-xs text-muted-foreground" v-if="selectedInvoice">Máximo: {{ selectedInvoice.balance }}</p>
                     </div>
                     <div class="space-y-1.5">
@@ -328,8 +352,9 @@ function receiptUrl(invoice: Invoice): string | null {
                         </select>
                     </div>
                     <div class="space-y-1.5">
-                        <Label>Fecha *</Label>
-                        <Input v-model="paymentForm.paid_at" type="date" />
+                        <Label for="pago_paid_at">Fecha *</Label>
+                        <Input id="pago_paid_at" v-model="paymentForm.paid_at" type="date" />
+                        <InputError :message="paymentForm.errors.paid_at" />
                     </div>
                     <div class="space-y-1.5">
                         <Label>Referencia</Label>

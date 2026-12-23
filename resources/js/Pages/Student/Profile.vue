@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3'
 import StudentLayout from '@/Layouts/StudentLayout.vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Button } from '@/Components/ui/button'
+import { Label } from '@/Components/ui/label'
+import { Input } from '@/Components/ui/input'
+import { Textarea } from '@/Components/ui/textarea'
 
 defineOptions({ layout: StudentLayout })
 
@@ -101,7 +101,7 @@ function initials(name: string | null | undefined): string {
                         class="rounded-lg border p-3"
                     >
                         <p class="font-medium">{{ guardian.full_name }}</p>
-                        <p class="text-sm text-muted-foreground">{{ guardian.relationship }}</p>
+                        <p class="text-sm text-muted-foreground">{{ $label(guardian.relationship) }}</p>
                         <p class="text-sm">{{ guardian.phone ?? 'Sin teléfono' }}</p>
                     </div>
                 </div>

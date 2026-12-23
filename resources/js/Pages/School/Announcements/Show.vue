@@ -2,11 +2,12 @@
 import { onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
 import { ArrowLeft, Calendar, Clock, Eye, Pin, User, Tag, Users } from 'lucide-vue-next'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { parseDate } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -24,12 +25,8 @@ const props = defineProps<{
         is_active: boolean
         published_at: string
         expires_at: string | null
-        views_count: number
-        author: {
-            first_name: string
-            last_name: string
-            email?: string
-        } | null
+        reads_count: number
+        author: { id: number; name: string } | null
     }
 }>()
 
@@ -38,7 +35,7 @@ const { setBreadcrumbs } = useBreadcrumbs()
 onMounted(() => {
     setBreadcrumbs([
         { label: props.school.name },
-        { label: 'Anuncios', href: route('school.announcements.index', props.school.slug) },
+        { label: 'Comunicados', href: route('school.announcements.index', props.school.slug) },
         { label: props.announcement.title },
     ])
 })
@@ -65,7 +62,7 @@ function getTypeLabel(type: string): string {
 }
 
 function formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('es-ES', {
+    return parseDate(dateString).toLocaleDateString('es-MX', {
         year: 'numeric',
         month: 'long',
         day: 'numeric'
@@ -98,7 +95,7 @@ function goBack() {
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <Button variant="outline" as-child>
+                <Button v-if="$can('enrollment')" variant="outline" as-child>
                     <Link :href="route('school.announcements.edit', [school.slug, announcement.id])">
                         Editar
                     </Link>
@@ -130,8 +127,8 @@ function goBack() {
                     <div class="flex items-center gap-2">
                         <Eye class="size-4 text-muted-foreground" />
                         <div>
-                            <div class="text-xs text-muted-foreground">Vistas</div>
-                            <div class="text-sm font-medium">{{ announcement.views_count }}</div>
+                            <div class="text-xs text-muted-foreground">Lecturas</div>
+                            <div class="text-sm font-medium">{{ announcement.reads_count }}</div>
                         </div>
                     </div>
                     <div v-if="announcement.author" class="flex items-center gap-2">
@@ -139,7 +136,7 @@ function goBack() {
                         <div>
                             <div class="text-xs text-muted-foreground">Autor</div>
                             <div class="text-sm font-medium">
-                                {{ announcement.author.first_name }} {{ announcement.author.last_name }}
+                                {{ announcement.author.name }}
                             </div>
                         </div>
                     </div>
@@ -238,9 +235,9 @@ function goBack() {
                     Volver a la lista
                 </Link>
             </Button>
-            <Button as-child>
+            <Button v-if="$can('enrollment')" as-child>
                 <Link :href="route('school.announcements.edit', [school.slug, announcement.id])">
-                    Editar Anuncio
+                    Editar Comunicado
                 </Link>
             </Button>
         </div>

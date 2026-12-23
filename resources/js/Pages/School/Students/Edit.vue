@@ -2,16 +2,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Separator } from '@/components/ui/separator'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
+import { Label } from '@/Components/ui/label'
+import { Textarea } from '@/Components/ui/textarea'
+import { Separator } from '@/Components/ui/separator'
 import {
     Select, SelectContent, SelectItem,
     SelectTrigger, SelectValue,
-} from '@/components/ui/select'
-import { Card, CardContent } from '@/components/ui/card'
+} from '@/Components/ui/select'
+import { Card, CardContent } from '@/Components/ui/card'
 import { ArrowLeft, Save } from 'lucide-vue-next'
 import type { Student } from '@/types'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'

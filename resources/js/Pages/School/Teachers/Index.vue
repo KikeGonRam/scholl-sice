@@ -3,21 +3,22 @@ import { ref, watch, onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import { useDebounceFn } from '@vueuse/core'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import StatCard from '@/Components/UI/StatCard.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
+import StatCard from '@/Components/ui/StatCard.vue'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
+import { Badge } from '@/Components/ui/badge'
 import {
     Select, SelectContent, SelectGroup, SelectItem,
     SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 import { Plus, Search, X, Users, UserCheck, UserX, Eye, Pencil, Trash2 } from 'lucide-vue-next'
 import type { PaginatedData, Teacher } from '@/types'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import Pagination from '@/Components/ui/Pagination.vue'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -78,7 +79,7 @@ function removeTeacher(id: number, name: string) {
                     {{ teachers.total }} docente{{ teachers.total !== 1 ? 's' : '' }}
                 </p>
             </div>
-            <Button as-child>
+            <Button v-if="$can('enrollment')" as-child>
                 <Link :href="route('school.teachers.create', school.slug)">
                     <Plus class="size-4 mr-2" /> Nuevo docente
                 </Link>
@@ -143,10 +144,10 @@ function removeTeacher(id: number, name: string) {
                         <TableCell class="font-medium">{{ teacher.full_name }}</TableCell>
                         <TableCell>{{ teacher.email ?? teacher.phone ?? '—' }}</TableCell>
                         <TableCell>{{ teacher.specialty ?? '—' }}</TableCell>
-                        <TableCell class="capitalize">{{ teacher.contract_type }}</TableCell>
+                        <TableCell class="capitalize">{{ $label(teacher.contract_type) }}</TableCell>
                         <TableCell>
                             <Badge :variant="teacher.status === 'active' ? 'default' : (teacher.status === 'withdrawn' ? 'destructive' : 'secondary')">
-                                {{ teacher.status }}
+                                {{ $label(teacher.status) }}
                             </Badge>
                         </TableCell>
                         <TableCell class="text-right">
@@ -154,10 +155,10 @@ function removeTeacher(id: number, name: string) {
                                 <Button variant="ghost" size="icon" as-child>
                                     <Link :href="route('school.teachers.show', { school: school.slug, teacher: teacher.id })"><Eye class="size-4" /></Link>
                                 </Button>
-                                <Button variant="ghost" size="icon" as-child>
+                                <Button v-if="$can('enrollment')" variant="ghost" size="icon" as-child>
                                     <Link :href="route('school.teachers.edit', { school: school.slug, teacher: teacher.id })"><Pencil class="size-4" /></Link>
                                 </Button>
-                                <Button variant="ghost" size="icon" class="text-destructive" @click="removeTeacher(teacher.id, teacher.full_name)">
+                                <Button v-if="$can('enrollment')" variant="ghost" size="icon" class="text-destructive" @click="removeTeacher(teacher.id, teacher.full_name)">
                                     <Trash2 class="size-4" />
                                 </Button>
                             </div>
@@ -171,5 +172,6 @@ function removeTeacher(id: number, name: string) {
                 </TableBody>
             </Table>
         </div>
+        <Pagination v-if="teachers.last_page > 1" :links="teachers.links" />
     </div>
 </template>

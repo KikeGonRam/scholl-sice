@@ -2,10 +2,10 @@
 import { computed } from 'vue'
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import StudentLayout from '@/Layouts/StudentLayout.vue'
-import Pagination from '@/Components/UI/Pagination.vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
+import Pagination from '@/Components/ui/Pagination.vue'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Button } from '@/Components/ui/button'
+import { Textarea } from '@/Components/ui/textarea'
 
 defineOptions({ layout: StudentLayout })
 

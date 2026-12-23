@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import CreateForm from './Create.vue'
+import SchoolLayout from '@/Layouts/SchoolLayout.vue'
 
 // Reutilizamos el mismo componente para crear y editar
 defineOptions({
-    layout: CreateForm.layout,
+    layout: SchoolLayout,
+    inheritAttrs: false,
 })
 </script>
 
 <template>
-    <CreateForm />
+    <CreateForm v-bind="($attrs as any)" />
 </template>

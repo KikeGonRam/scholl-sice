@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Button } from '@/Components/ui/button'
+import { Badge } from '@/Components/ui/badge'
 import {
     BookOpen,
     Users,
@@ -16,6 +16,7 @@ import {
     Plus,
     ChevronRight,
 } from 'lucide-vue-next'
+import { formatDate } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -82,8 +83,8 @@ const quickActions = [
         color: 'bg-green-100 text-green-600 dark:bg-green-950 dark:text-green-400',
     },
     {
-        title: 'Anuncio',
-        description: 'Crear nuevo anuncio',
+        title: 'Comunicado',
+        description: 'Crear nuevo comunicado',
         icon: Plus,
         href: (slug: string) => route('school.announcements.create', slug),
         color: 'bg-pink-100 text-pink-600 dark:bg-pink-950 dark:text-pink-400',
@@ -265,11 +266,11 @@ const statCards = [
             </Card>
         </div>
 
-        <!-- Anuncios recientes -->
+        <!-- Comunicados recientes -->
         <Card v-if="recentAnnouncements.length > 0">
             <CardHeader>
                 <div class="flex items-center justify-between">
-                    <CardTitle>Anuncios Recientes</CardTitle>
+                    <CardTitle>Comunicados Recientes</CardTitle>
                     <Button variant="ghost" size="sm" as-child>
                         <Link :href="route('school.announcements.index', school.slug)">
                             Ver todos
@@ -291,11 +292,11 @@ const statCards = [
                             <div>
                                 <div class="font-medium">{{ announcement.title }}</div>
                                 <div class="text-xs text-muted-foreground">
-                                    {{ new Date(announcement.published_at).toLocaleDateString('es-ES') }}
+                                    {{ formatDate(announcement.published_at) }}
                                 </div>
                             </div>
                         </div>
-                        <Badge variant="outline">{{ announcement.type }}</Badge>
+                        <Badge variant="outline">{{ $label(announcement.type) }}</Badge>
                     </div>
                 </div>
             </CardContent>

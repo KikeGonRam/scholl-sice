@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, Link, router } from '@inertiajs/vue3'
 import StudentLayout from '@/Layouts/StudentLayout.vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
 import {
     Select, SelectContent, SelectItem,
     SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 
 defineOptions({ layout: StudentLayout })
 
@@ -27,6 +27,10 @@ const props = defineProps<{
 const total = computed(() => Object.values(props.stats ?? {}).reduce((sum, value) => sum + Number(value), 0))
 const present = computed(() => Number(props.stats?.present ?? 0))
 const pct = computed(() => (total.value ? Math.round((present.value / total.value) * 100) : 0))
+
+function filterByPeriod(value: unknown) {
+    router.get(route('student.attendance'), value === 'all' ? {} : { period_id: String(value) }, { preserveState: true })
+}
 </script>
 
 <template>
@@ -37,18 +41,14 @@ const pct = computed(() => (total.value ? Math.round((present.value / total.valu
             <CardContent class="pt-4 flex items-end gap-2">
                 <div class="flex-1">
                     <p class="text-xs text-muted-foreground">Período</p>
-                    <Select :model-value="filters.period_id ?? ''">
+                    <Select :model-value="filters.period_id ?? 'all'" @update:model-value="filterByPeriod">
                         <SelectTrigger>
                             <SelectValue placeholder="Todos" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="">
-                                <Link :href="route('student.attendance')" class="w-full block">Todos</Link>
-                            </SelectItem>
+                            <SelectItem value="all">Todos</SelectItem>
                             <SelectItem v-for="period in periods" :key="period.id" :value="String(period.id)">
-                                <Link :href="route('student.attendance', { period_id: period.id })" class="w-full block">
-                                    {{ period.name }}
-                                </Link>
+                                {{ period.name }}
                             </SelectItem>
                         </SelectContent>
                     </Select>
@@ -87,7 +87,7 @@ const pct = computed(() => (total.value ? Math.round((present.value / total.valu
                                             ? 'bg-amber-100 text-amber-700 border-amber-200'
                                             : 'bg-rose-100 text-rose-700 border-rose-200'"
                                 >
-                                    {{ record.status }}
+                                    {{ $label(record.status) }}
                                 </Badge>
                             </TableCell>
                             <TableCell>{{ record.notes ?? '—' }}</TableCell>
@@ -97,7 +97,7 @@ const pct = computed(() => (total.value ? Math.round((present.value / total.valu
             </CardContent>
         </Card>
 
-        <div v-if="records.links?.length" class="flex items-center justify-center gap-1">
+        <div v-if="(records.links?.length ?? 0) > 3" class="flex items-center justify-center gap-1">
             <template v-for="link in records.links" :key="link.label">
                 <Button v-if="link.url" as-child size="sm" :variant="link.active ? 'default' : 'outline'">
                     <Link :href="link.url" v-html="link.label" />

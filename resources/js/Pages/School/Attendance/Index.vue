@@ -2,18 +2,19 @@
 import { ref, watch, onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import { Calendar, Users, UserCheck, UserX, Clock } from 'lucide-vue-next'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { toDateInput } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -55,7 +56,7 @@ watch(selectedGroup, () => {
 })
 
 const selectedGroupSubject = ref('')
-const selectedDate = ref(new Date().toISOString().split('T')[0])
+const selectedDate = ref(toDateInput())
 
 function goToAttendance() {
     if (selectedGroupSubject.value) {
@@ -113,7 +114,7 @@ function getAttendanceStatus(percent: number): string {
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem v-for="group in groups" :key="group.id" :value="group.id.toString()">
-                                    {{ group.grade }}° "{{ group.name }}" - {{ group.education_level }}
+                                    {{ group.grade }}° "{{ group.name }}" - {{ $label(group.education_level) }}
                                 </SelectItem>
                             </SelectContent>
                         </Select>
@@ -132,7 +133,7 @@ function getAttendanceStatus(percent: number): string {
                     </div>
 
                     <div class="flex items-end">
-                        <Button @click="goToAttendance" class="w-full" :disabled="!selectedGroup">
+                        <Button v-if="$can('attendanceEdit')" @click="goToAttendance" class="w-full" :disabled="!selectedGroup">
                             <Calendar class="size-4 mr-2" />
                             Registrar Asistencia
                         </Button>
@@ -254,7 +255,7 @@ function getAttendanceStatus(percent: number): string {
             <p class="text-muted-foreground mt-1">
                 Crea grupos para poder registrar asistencias
             </p>
-            <Button as-child class="mt-4">
+            <Button v-if="$can('enrollment')" as-child class="mt-4">
                 <Link :href="route('school.groups.create', school.slug)">
                     Crear primer grupo
                 </Link>

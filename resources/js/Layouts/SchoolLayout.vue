@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import type { Component } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { toast } from 'vue-sonner'
-import { Toaster } from '@/components/ui/sonner'
-import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
+import { useFlashToasts } from '@/composables/useFlashToasts'
+import { Toaster } from '@/Components/ui/sonner'
+import { Button } from '@/Components/ui/button'
+import { can, type Ability } from '@/lib/can'
+import { Separator } from '@/Components/ui/separator'
 import {
     LayoutDashboard, CalendarDays, Users, GraduationCap,
     BookOpen, ClipboardList, CheckSquare, DollarSign,
-    Megaphone, BarChart3, Settings, ChevronLeft,
+    Library, Megaphone, BarChart3, Settings, ChevronLeft,
     Bell, LogOut, User,
 } from 'lucide-vue-next'
-import AppBreadcrumbs from '@/Components/UI/AppBreadcrumbs.vue'
-import AppThemeToggle from '@/Components/UI/AppThemeToggle.vue'
+import AppBreadcrumbs from '@/Components/ui/AppBreadcrumbs.vue'
+import AppThemeToggle from '@/Components/ui/AppThemeToggle.vue'
 
 const props = defineProps<{
     school?: {
@@ -38,16 +40,7 @@ function toggleSidebar() {
     )
 }
 
-watch(
-    () => page.props.flash,
-    (flash: any) => {
-        if (flash?.success) toast.success(flash.success)
-        if (flash?.error) toast.error(flash.error)
-        if (flash?.warning) toast.warning(flash.warning)
-        if (flash?.info) toast.info(flash.info)
-    },
-    { deep: true }
-)
+useFlashToasts()
 
 const user = computed(() => (page.props.auth as any)?.user)
 const school = computed(() => props.school ?? (page.props.currentSchool as any))
@@ -64,85 +57,28 @@ function logout() {
 
 const navItems = computed(() => {
     const slug = school.value?.slug ?? ''
-
-    return [
-        {
-            label: 'Dashboard',
-            href : route('school.dashboard', slug),
-            icon : LayoutDashboard,
-            key  : 'dashboard',
-        },
-        {
-            label: 'Ciclos',
-            href : route('school.school-years.index', slug),
-            icon : CalendarDays,
-            key  : 'school-years',
-        },
-        {
-            label: 'Alumnos',
-            href : route('school.students.index', slug),
-            icon : Users,
-            key  : 'students',
-        },
-        {
-            label: 'Docentes',
-            href : route('school.teachers.index', slug),
-            icon : GraduationCap,
-            key  : 'teachers',
-        },
-        {
-            label: 'Materias',
-            href : route('school.subjects.index', slug),
-            icon : ClipboardList,
-            key  : 'subjects',
-        },
-        {
-            label: 'Grupos',
-            href : route('school.groups.index', slug),
-            icon : BookOpen,
-            key  : 'groups',
-        },
-        {
-            label: 'Calificaciones',
-            href : '#',
-            icon : ClipboardList,
-            key  : 'grades',
-        },
-        {
-            label: 'Asistencias',
-            href : '#',
-            icon : CheckSquare,
-            key  : 'attendance',
-        },
-        {
-            label: 'Cobranza',
-            href : route('school.finance.concepts', slug),
-            icon : DollarSign,
-            key  : 'finance',
-        },
-        {
-            label: 'Comunicados',
-            href : '#',
-            icon : Megaphone,
-            key  : 'announcements',
-        },
-        {
-            label: 'Reportes',
-            href : '#',
-            icon : BarChart3,
-            key  : 'reports',
-        },
-        {
-            label: 'Configuración',
-            href : route('school.settings.index', slug),
-            icon : Settings,
-            key  : 'settings',
-        },
+    const items: Array<{ label: string; to: string; icon: Component; key: string; ability?: Ability }> = [
+        { label: 'Inicio',         to: 'school.dashboard',              icon: LayoutDashboard, key: '/dashboard' },
+        { label: 'Ciclos',         to: 'school.school-years.index',     icon: CalendarDays,    key: '/school-years' },
+        { label: 'Alumnos',        to: 'school.students.index',         icon: Users,           key: '/students' },
+        { label: 'Docentes',       to: 'school.teachers.index',         icon: GraduationCap,   key: '/teachers' },
+        { label: 'Materias',       to: 'school.subjects.index',         icon: Library,         key: '/subjects' },
+        { label: 'Grupos',         to: 'school.groups.index',           icon: BookOpen,        key: '/groups' },
+        { label: 'Calificaciones', to: 'school.grades.index',           icon: ClipboardList,   key: '/grades',         ability: 'gradesView' },
+        { label: 'Asistencias',    to: 'school.attendance.index',       icon: CheckSquare,     key: '/attendance',     ability: 'attendanceView' },
+        { label: 'Cobranza',       to: 'school.finance.concepts',       icon: DollarSign,      key: '/finance/concepts', ability: 'finance' },
+        { label: 'Comunicados',    to: 'school.announcements.index',    icon: Megaphone,       key: '/announcements' },
+        { label: 'Reportes',       to: 'school.finance.reports.income', icon: BarChart3,       key: '/finance/reports', ability: 'finance' },
+        { label: 'Configuración',  to: 'school.settings.index',         icon: Settings,        key: '/settings',       ability: 'settings' },
     ]
+
+    return items
+        .filter((item) => !item.ability || can(item.ability))
+        .map((item) => ({ ...item, href: route(item.to, slug) }))
 })
 
 function isActive(key: string): boolean {
-    return page.url.includes(key)
+    return page.url.startsWith(`/s/${school.value?.slug}${key}`)
 }
 </script>
 
@@ -227,8 +163,10 @@ function isActive(key: string): boolean {
                 </div>
 
                 <div class="flex items-center gap-1 shrink-0">
-                    <Button variant="ghost" size="icon" class="size-8">
-                        <Bell class="size-4" />
+                    <Button v-if="school" variant="ghost" size="icon" class="size-8" as-child>
+                        <Link :href="route('school.announcements.index', school.slug)" aria-label="Comunicados">
+                            <Bell class="size-4" />
+                        </Link>
                     </Button>
 
                     <AppThemeToggle />

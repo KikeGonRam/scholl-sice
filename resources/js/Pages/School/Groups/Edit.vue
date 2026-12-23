@@ -2,14 +2,14 @@
 import { computed, onMounted } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
+import { Label } from '@/Components/ui/label'
+import { Textarea } from '@/Components/ui/textarea'
 import {
     Select, SelectContent, SelectItem,
     SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import { ArrowLeft, Save } from 'lucide-vue-next'
 import type { Group } from '@/types'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
@@ -38,7 +38,7 @@ onMounted(() => {
 
 const form = useForm({
     school_year_id: String(props.group.school_year_id),
-    tutor_teacher_id: props.group.tutor_teacher_id ? String(props.group.tutor_teacher_id) : '',
+    tutor_teacher_id: props.group.tutor_teacher_id ? String(props.group.tutor_teacher_id) : 'none',
     name: props.group.name,
     grade: props.group.grade ?? '',
     education_level: props.group.education_level ?? '',
@@ -56,7 +56,10 @@ const teacherOptions = computed(() =>
 )
 
 function submit() {
-    form.put(route('school.groups.update', { school: props.school.slug, group: props.group.id }))
+    form.transform((data) => ({
+        ...data,
+        tutor_teacher_id: data.tutor_teacher_id === 'none' ? null : data.tutor_teacher_id,
+    })).put(route('school.groups.update', { school: props.school.slug, group: props.group.id }))
 }
 </script>
 
@@ -123,7 +126,7 @@ function submit() {
                 <Select v-model="form.tutor_teacher_id">
                     <SelectTrigger><SelectValue placeholder="Selecciona docente" /></SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="">Sin tutor</SelectItem>
+                        <SelectItem value="none">Sin tutor</SelectItem>
                         <SelectItem v-for="teacher in teacherOptions" :key="teacher.value" :value="teacher.value">{{ teacher.label }}</SelectItem>
                     </SelectContent>
                 </Select>

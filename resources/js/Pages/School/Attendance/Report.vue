@@ -2,11 +2,12 @@
 import { ref, onMounted } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
 import { ArrowLeft, Calendar, Download, Printer } from 'lucide-vue-next'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { parseDate } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -26,7 +27,7 @@ const props = defineProps<{
         status: string
         notes: string | null
         group?: { name: string }
-        groupSubject?: { subject: { name: string } }
+        group_subject?: { subject: { name: string } }
         period?: { name: string }
     }>
     periods: Array<{ id: number; name: string; number: number }>
@@ -76,7 +77,7 @@ function getStatusLabel(status: string): string {
 }
 
 function formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('es-ES', {
+    return parseDate(dateString).toLocaleDateString('es-MX', {
         weekday: 'short',
         year: 'numeric',
         month: 'short',
@@ -90,6 +91,10 @@ function getPercentColor(percent: number): string {
     if (percent >= 70) return 'text-yellow-600 dark:text-yellow-400'
     return 'text-red-600 dark:text-red-400'
 }
+
+function goBack(): void {
+    window.history.back()
+}
 </script>
 
 <template>
@@ -99,7 +104,7 @@ function getPercentColor(percent: number): string {
         <!-- Header con acciones -->
         <div class="flex items-center justify-between print:hidden">
             <div class="flex items-center gap-4">
-                <Button variant="ghost" size="icon" @click="router.back()">
+                <Button variant="ghost" size="icon" @click="goBack()">
                     <ArrowLeft class="size-5" />
                 </Button>
                 <div>
@@ -113,10 +118,6 @@ function getPercentColor(percent: number): string {
                 <Button variant="outline" @click="printReport">
                     <Printer class="size-4 mr-2" />
                     Imprimir
-                </Button>
-                <Button variant="outline">
-                    <Download class="size-4 mr-2" />
-                    Descargar PDF
                 </Button>
             </div>
         </div>
@@ -220,7 +221,7 @@ function getPercentColor(percent: number): string {
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="font-medium">
-                                        {{ attendance.groupSubject?.subject.name || attendance.group?.name || 'General' }}
+                                        {{ attendance.group_subject?.subject.name || attendance.group?.name || 'General' }}
                                     </div>
                                     <div v-if="attendance.period" class="text-xs text-muted-foreground">
                                         {{ attendance.period.name }}

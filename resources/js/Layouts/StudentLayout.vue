@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { toast } from 'vue-sonner'
-import { Toaster } from '@/components/ui/sonner'
-import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
+import { useFlashToasts } from '@/composables/useFlashToasts'
+import { Toaster } from '@/Components/ui/sonner'
+import { Button } from '@/Components/ui/button'
+import { Avatar, AvatarFallback, AvatarImage } from '@/Components/ui/avatar'
+import { Badge } from '@/Components/ui/badge'
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem,
     DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@/Components/ui/dropdown-menu'
 import {
     LayoutDashboard, GraduationCap, CheckSquare,
     Calendar, DollarSign, Bell, MessageSquare,
@@ -25,15 +25,7 @@ const studentProfile = computed(() =>
 
 const { } = useAppearance()
 
-watch(
-    () => page.props.flash,
-    (flash: any) => {
-        if (flash?.success) toast.success(flash.success)
-        if (flash?.error)   toast.error(flash.error)
-        if (flash?.info)    toast.info(flash.info)
-    },
-    { deep: true }
-)
+useFlashToasts()
 
 function initials(name: string | null | undefined): string {
     if (!name) return '??'

@@ -3,36 +3,38 @@ import { computed, onMounted, ref } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
+import { Label } from '@/Components/ui/label'
+import { Textarea } from '@/Components/ui/textarea'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
 import {
     Dialog, DialogContent, DialogFooter,
     DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/Components/ui/dialog'
 import {
     Select, SelectContent, SelectItem,
     SelectTrigger, SelectValue,
-} from '@/components/ui/select'
-import { Checkbox } from '@/components/ui/checkbox'
+} from '@/Components/ui/select'
+import { Checkbox } from '@/Components/ui/checkbox'
 import {
     Tooltip, TooltipContent,
     TooltipProvider, TooltipTrigger,
-} from '@/components/ui/tooltip'
+} from '@/Components/ui/tooltip'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 import type { FeeConcept } from '@/types'
+import Pagination from '@/Components/ui/Pagination.vue'
 
 defineOptions({ layout: SchoolLayout })
 
 interface PaginatedConcepts {
     data: FeeConcept[]
-    links?: Array<{ url: string | null; label: string; active: boolean }>
+    links: Array<{ url: string | null; label: string; active: boolean }>
+    last_page: number
 }
 
 const props = defineProps<{
@@ -82,7 +84,7 @@ const editForm = useForm({
 const generateForm = useForm({
     fee_concept_id: '',
     school_year_id: '',
-    period_id: '',
+    period_id: 'none',
     reference_month: '',
 })
 
@@ -123,7 +125,10 @@ function submitEdit() {
 }
 
 function generateCharges() {
-    generateForm.post(route('school.finance.generate', props.school.slug), {
+    generateForm.transform((data) => ({
+        ...data,
+        period_id: data.period_id === 'none' ? null : data.period_id,
+    })).post(route('school.finance.generate', props.school.slug), {
         preserveScroll: true,
     })
 }
@@ -170,8 +175,8 @@ const conceptOptions = computed(() => props.concepts.data)
                     <TableRow v-for="concept in concepts.data" :key="concept.id">
                         <TableCell class="font-medium">{{ concept.name }}</TableCell>
                         <TableCell>{{ concept.code ?? '—' }}</TableCell>
-                        <TableCell>${{ Number(concept.amount).toFixed(2) }}</TableCell>
-                        <TableCell>{{ concept.frequency }}</TableCell>
+                        <TableCell>{{ $money(concept.amount) }}</TableCell>
+                        <TableCell>{{ $label(concept.frequency) }}</TableCell>
                         <TableCell>{{ concept.due_day }}</TableCell>
                         <TableCell>{{ concept.education_levels?.join(', ') || 'Todos' }}</TableCell>
                         <TableCell>
@@ -201,6 +206,7 @@ const conceptOptions = computed(() => props.concepts.data)
             </Table>
         </div>
 
+        <Pagination v-if="concepts.last_page > 1" :links="concepts.links" />
         <Card>
             <CardHeader>
                 <CardTitle>Generar cargos</CardTitle>
@@ -243,7 +249,7 @@ const conceptOptions = computed(() => props.concepts.data)
                     <Select v-model="generateForm.period_id">
                         <SelectTrigger><SelectValue placeholder="Selecciona período" /></SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="">Sin período</SelectItem>
+                            <SelectItem value="none">Sin período</SelectItem>
                             <SelectItem
                                 v-for="period in periods"
                                 :key="period.id"
@@ -257,7 +263,7 @@ const conceptOptions = computed(() => props.concepts.data)
 
                 <div class="space-y-1.5">
                     <Label>Mes referencia</Label>
-                    <Input v-model="generateForm.reference_month" placeholder="YYYY-MM" />
+                    <Input v-model="generateForm.reference_month" type="month" />
                 </div>
 
                 <div class="md:col-span-4">

@@ -2,21 +2,22 @@
 import { ref, onMounted } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Label } from '@/Components/ui/label'
+import { Input } from '@/Components/ui/input'
+import { Textarea } from '@/Components/ui/textarea'
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from '@/components/ui/select'
-import { Checkbox } from '@/components/ui/checkbox'
+} from '@/Components/ui/select'
+import { Checkbox } from '@/Components/ui/checkbox'
 import { ArrowLeft, Save } from 'lucide-vue-next'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { toDateInput } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -48,7 +49,7 @@ const isEdit = !!props.announcement
 onMounted(() => {
     setBreadcrumbs([
         { label: props.school.name },
-        { label: 'Anuncios', href: route('school.announcements.index', props.school.slug) },
+        { label: 'Comunicados', href: route('school.announcements.index', props.school.slug) },
         { label: isEdit ? 'Editar' : 'Nuevo' },
     ])
 })
@@ -62,8 +63,8 @@ const form = ref({
     group_ids: props.announcement?.group_ids ?? [],
     is_pinned: props.announcement?.is_pinned ?? false,
     is_active: props.announcement?.is_active ?? true,
-    published_at: props.announcement?.published_at ? new Date(props.announcement.published_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-    expires_at: props.announcement?.expires_at ? new Date(props.announcement.expires_at).toISOString().split('T')[0] : '',
+    published_at: props.announcement?.published_at ? toDateInput(new Date(props.announcement.published_at)) : toDateInput(),
+    expires_at: props.announcement?.expires_at ? toDateInput(new Date(props.announcement.expires_at)) : '',
 })
 
 function submit() {
@@ -114,7 +115,7 @@ function toggleGroup(groupId: number) {
 </script>
 
 <template>
-    <Head :title="isEdit ? 'Editar Anuncio' : 'Nuevo Anuncio'" />
+    <Head :title="isEdit ? 'Editar Comunicado' : 'Nuevo Comunicado'" />
 
     <div class="space-y-6">
         <!-- Header -->
@@ -124,10 +125,10 @@ function toggleGroup(groupId: number) {
             </Button>
             <div>
                 <h1 class="text-2xl font-semibold tracking-tight">
-                    {{ isEdit ? 'Editar Anuncio' : 'Nuevo Anuncio' }}
+                    {{ isEdit ? 'Editar Comunicado' : 'Nuevo Comunicado' }}
                 </h1>
                 <p class="text-sm text-muted-foreground mt-1">
-                    {{ isEdit ? 'Modifica la información del anuncio' : 'Crea un nuevo anuncio para la comunidad escolar' }}
+                    {{ isEdit ? 'Modifica la información del comunicado' : 'Crea un nuevo comunicado para la comunidad escolar' }}
                 </p>
             </div>
         </div>
@@ -135,9 +136,9 @@ function toggleGroup(groupId: number) {
         <!-- Formulario principal -->
         <Card>
             <CardHeader>
-                <CardTitle>Información del Anuncio</CardTitle>
+                <CardTitle>Información del Comunicado</CardTitle>
                 <CardDescription>
-                    Completa la información básica del anuncio
+                    Completa la información básica del comunicado
                 </CardDescription>
             </CardHeader>
             <CardContent class="space-y-4">
@@ -153,7 +154,7 @@ function toggleGroup(groupId: number) {
                     </div>
 
                     <div class="space-y-2">
-                        <Label for="type">Tipo de anuncio *</Label>
+                        <Label for="type">Tipo de comunicado *</Label>
                         <Select v-model="form.type">
                             <SelectTrigger>
                                 <SelectValue placeholder="Seleccionar tipo" />
@@ -171,7 +172,7 @@ function toggleGroup(groupId: number) {
                         <Textarea 
                             id="content"
                             v-model="form.content"
-                            placeholder="Escribe el contenido del anuncio..."
+                            placeholder="Escribe el contenido del comunicado..."
                             rows="8"
                         />
                     </div>
@@ -189,7 +190,7 @@ function toggleGroup(groupId: number) {
                 <CardContent>
                     <div class="space-y-4">
                         <p class="text-sm text-muted-foreground">
-                            Selecciona a quién va dirigido este anuncio. Si no seleccionas nada, será visible para todos.
+                            Selecciona a quién va dirigido este comunicado. Si no seleccionas nada, será visible para todos.
                         </p>
                         <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
                             <div v-for="(label, key) in audiences" :key="key"
@@ -256,7 +257,7 @@ function toggleGroup(groupId: number) {
                 <CardContent>
                     <div class="space-y-4">
                         <p class="text-sm text-muted-foreground">
-                            Selecciona grupos específicos para este anuncio
+                            Selecciona grupos específicos para este comunicado
                         </p>
                         <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
                             <div v-for="group in groups" :key="group.id"
@@ -303,9 +304,9 @@ function toggleGroup(groupId: number) {
 
                         <div class="flex items-center justify-between rounded-lg border p-4">
                             <div class="space-y-0.5">
-                                <Label for="is_pinned">Fijar anuncio</Label>
+                                <Label for="is_pinned">Fijar comunicado</Label>
                                 <p class="text-sm text-muted-foreground">
-                                    El anuncio aparecerá destacado en la parte superior
+                                    El comunicado aparecerá destacado en la parte superior
                                 </p>
                             </div>
                             <Checkbox id="is_pinned" :checked="form.is_pinned" @update:checked="form.is_pinned = $event" />
@@ -313,9 +314,9 @@ function toggleGroup(groupId: number) {
 
                         <div class="flex items-center justify-between rounded-lg border p-4">
                             <div class="space-y-0.5">
-                                <Label for="is_active">Anuncio activo</Label>
+                                <Label for="is_active">Comunicado activo</Label>
                                 <p class="text-sm text-muted-foreground">
-                                    Los anuncios inactivos no son visibles para el público
+                                    Los comunicados inactivos no son visibles para el público
                                 </p>
                             </div>
                             <Checkbox id="is_active" :checked="form.is_active" @update:checked="form.is_active = $event" />
@@ -332,7 +333,7 @@ function toggleGroup(groupId: number) {
             </Button>
             <Button @click="submit">
                 <Save class="size-4 mr-2" />
-                {{ isEdit ? 'Actualizar' : 'Crear' }} Anuncio
+                {{ isEdit ? 'Actualizar' : 'Crear' }} Comunicado
             </Button>
         </div>
     </div>

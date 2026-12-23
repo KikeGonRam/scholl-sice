@@ -2,9 +2,9 @@
 import { onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
 import { Pencil, Trash2 } from 'lucide-vue-next'
 import type { Subject } from '@/types'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
@@ -41,17 +41,17 @@ function removeSubject() {
                 <p class="text-sm text-muted-foreground">Clave: {{ subject.code ?? '—' }}</p>
             </div>
             <div class="flex gap-2">
-                <Button variant="outline" as-child>
+                <Button v-if="$can('planning')" variant="outline" as-child>
                     <Link :href="route('school.subjects.edit', { school: school.slug, subject: subject.id })"><Pencil class="size-4 mr-2" /> Editar</Link>
                 </Button>
-                <Button variant="destructive" @click="removeSubject"><Trash2 class="size-4 mr-2" /> Eliminar</Button>
+                <Button v-if="$can('planning')" variant="destructive" @click="removeSubject"><Trash2 class="size-4 mr-2" /> Eliminar</Button>
             </div>
         </div>
 
         <Card>
             <CardHeader><CardTitle>Informacion de la materia</CardTitle></CardHeader>
             <CardContent class="space-y-2 text-sm">
-                <p><span class="text-muted-foreground">Estado:</span> <Badge :variant="subject.status === 'active' ? 'default' : 'secondary'">{{ subject.status }}</Badge></p>
+                <p><span class="text-muted-foreground">Estado:</span> <Badge :variant="subject.status === 'active' ? 'default' : 'secondary'">{{ $label(subject.status) }}</Badge></p>
                 <p><span class="text-muted-foreground">Nivel:</span> {{ subject.education_level ?? '—' }}</p>
                 <p><span class="text-muted-foreground">Horas por semana:</span> {{ subject.weekly_hours }}</p>
                 <p><span class="text-muted-foreground">Docentes asignados:</span> {{ subject.teachers_count ?? 0 }}</p>

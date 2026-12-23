@@ -1,22 +1,23 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Label } from '@/Components/ui/label'
+import { Textarea } from '@/Components/ui/textarea'
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import { ArrowLeft, Save, Calendar, UserCheck, UserX, Clock, FileCheck } from 'lucide-vue-next'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import type { Student } from '@/types'
+import { parseDate } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -28,7 +29,7 @@ const props = defineProps<{
         subject: { id: number; name: string }
         teacher: { id: number; first_name: string; last_name: string } | null
     }
-    students: Array<Student & { user?: { email?: string } }>
+    students: Student[]
     periods: Array<{ id: number; name: string; number: number }>
     existingAttendance: Record<number, {
         id: number
@@ -66,7 +67,7 @@ props.students.forEach(student => {
 })
 
 const attendanceDate = computed(() => {
-    return new Date(selectedDate.value).toLocaleDateString('es-ES', {
+    return parseDate(selectedDate.value).toLocaleDateString('es-MX', {
         weekday: 'long',
         year: 'numeric',
         month: 'long',
@@ -136,6 +137,16 @@ function saveAttendance() {
     )
 }
 
+// Cada día tiene su propia captura: al cambiar se carga la que corresponde,
+// para no guardar la asistencia en el día equivocado.
+watch(selectedDate, (value) => {
+    router.get(route('school.attendance.edit', props.school.slug), {
+        group_subject_id: props.groupSubject.id,
+        date: value,
+        period_id: props.selectedPeriod ?? undefined,
+    }, { preserveScroll: true, preserveState: false })
+})
+
 function goBack() {
     router.get(route('school.attendance.index', props.school.slug))
 }
@@ -191,7 +202,7 @@ const stats = computed(getStats)
                         v-model="selectedDate"
                         class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     />
-                    <p class="text-xs text-muted-foreground mt-2 capitalize">{{ attendanceDate }}</p>
+                    <p class="text-xs text-muted-foreground mt-2 first-letter:uppercase">{{ attendanceDate }}</p>
                 </CardContent>
             </Card>
 
@@ -278,8 +289,8 @@ const stats = computed(getStats)
                             <div class="font-medium">
                                 {{ student.first_name }} {{ student.last_name }}
                             </div>
-                            <div v-if="student.email" class="text-xs text-muted-foreground">
-                                {{ student.email }}
+                            <div v-if="student.enrollment_number" class="text-xs text-muted-foreground">
+                                {{ student.enrollment_number }}
                             </div>
                         </div>
 

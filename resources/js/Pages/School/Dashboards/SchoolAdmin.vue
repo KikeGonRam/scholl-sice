@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
 import { Users, BookOpen, DollarSign, TrendingUp, AlertTriangle, GraduationCap, Calendar, FileText } from 'lucide-vue-next'
 
 defineOptions({ layout: SchoolLayout })
@@ -239,7 +239,7 @@ const props = defineProps<{
                     <Button variant="outline" as-child>
                         <Link :href="route('school.announcements.index', school.slug)">
                             <TrendingUp class="size-4 mr-2" />
-                            Anuncios
+                            Comunicados
                         </Link>
                     </Button>
                     <Button variant="outline" as-child>

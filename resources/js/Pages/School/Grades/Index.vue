@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
+import { formatScore, scoreColor } from '@/lib/grades'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/Components/ui/button'
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from '@/components/ui/select'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+} from '@/Components/ui/select'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
 import { BookOpen, GraduationCap, School, TrendingUp } from 'lucide-vue-next'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import { formatDate } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -26,7 +28,8 @@ const props = defineProps<{
         teacher: { id: number; first_name: string; last_name: string } | null
     }>
     students: Array<{ id: number; first_name: string; last_name: string; enrollment_number?: string }>
-    periods: Array<{ id: number; name: string; number: number; start_date: string; end_date: string }>
+    scores: Record<number, Record<number, string | null>>
+    periods: Array<{ id: number; name: string; number: number; start_date: string; end_date: string; status: string; grades_locked: boolean }>
     gradingConfig: { scale_type: string; min_score: number; max_score: number } | null
     selectedGroup: number | null
     selectedSubject: number | null
@@ -95,23 +98,23 @@ function goToGrades() {
             <CardContent>
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                     <div class="space-y-2">
-                        <label class="text-sm font-medium">Grupo</label>
+                        <label for="filter-group" class="text-sm font-medium">Grupo</label>
                         <Select v-model="selectedGroup">
-                            <SelectTrigger>
+                            <SelectTrigger id="filter-group">
                                 <SelectValue placeholder="Seleccionar grupo" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem v-for="group in groups" :key="group.id" :value="group.id.toString()">
-                                    {{ group.grade }}° "{{ group.name }}" - {{ group.education_level }}
+                                    {{ group.grade }}° "{{ group.name }}" - {{ $label(group.education_level) }}
                                 </SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
 
                     <div v-if="groupSubjects.length > 0" class="space-y-2">
-                        <label class="text-sm font-medium">Materia</label>
+                        <label for="filter-subject" class="text-sm font-medium">Materia</label>
                         <Select v-model="selectedGroupSubject">
-                            <SelectTrigger>
+                            <SelectTrigger id="filter-subject">
                                 <SelectValue placeholder="Seleccionar materia" />
                             </SelectTrigger>
                             <SelectContent>
@@ -123,9 +126,9 @@ function goToGrades() {
                     </div>
 
                     <div v-if="periods.length > 0" class="space-y-2">
-                        <label class="text-sm font-medium">Período</label>
+                        <label for="filter-period" class="text-sm font-medium">Período</label>
                         <Select v-model="selectedPeriod">
-                            <SelectTrigger>
+                            <SelectTrigger id="filter-period">
                                 <SelectValue placeholder="Seleccionar período" />
                             </SelectTrigger>
                             <SelectContent>
@@ -137,7 +140,7 @@ function goToGrades() {
                     </div>
 
                     <div v-if="selectedGroupSubject" class="flex items-end">
-                        <Button @click="goToGrades" class="w-full">
+                        <Button v-if="$can('gradesEdit')" @click="goToGrades" class="w-full">
                             <GraduationCap class="size-4 mr-2" />
                             Gestionar Calificaciones
                         </Button>
@@ -153,7 +156,7 @@ function goToGrades() {
             <p class="text-muted-foreground mt-1">
                 Crea grupos para poder gestionar las calificaciones
             </p>
-            <Button as-child class="mt-4">
+            <Button v-if="$can('enrollment')" as-child class="mt-4">
                 <Link :href="route('school.groups.create', school.slug)">
                     Crear primer grupo
                 </Link>
@@ -166,7 +169,8 @@ function goToGrades() {
                 <CardHeader>
                     <CardTitle>Estudiantes del grupo</CardTitle>
                     <CardDescription>
-                        {{ students.length }} estudiante{{ students.length !== 1 ? 's' : '' }}
+                        {{ students.length }} estudiante{{ students.length !== 1 ? 's' : '' }} ·
+                        {{ selectedPeriod ? 'calificación del periodo elegido' : 'promedio del ciclo' }}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -189,7 +193,12 @@ function goToGrades() {
                                         </span>
                                     </td>
                                     <td v-for="gs in groupSubjects" :key="gs.id" class="px-4 py-3 text-center">
-                                        <Badge variant="secondary">-</Badge>
+                                        <span
+                                            class="inline-block min-w-10 rounded px-2 py-1 font-semibold"
+                                            :class="scoreColor(scores[student.id]?.[gs.id], gradingConfig?.max_score ?? 10)"
+                                        >
+                                            {{ formatScore(scores[student.id]?.[gs.id]) }}
+                                        </span>
                                     </td>
                                 </tr>
                             </tbody>
@@ -205,7 +214,7 @@ function goToGrades() {
                 <CardHeader class="pb-3">
                     <CardTitle class="text-base">{{ period.name }}</CardTitle>
                     <CardDescription>
-                        {{ new Date(period.start_date).toLocaleDateString() }} - {{ new Date(period.end_date).toLocaleDateString() }}
+                        {{ formatDate(period.start_date) }} - {{ formatDate(period.end_date) }}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

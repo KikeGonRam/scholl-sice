@@ -3,15 +3,15 @@ import { onMounted, ref } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
-import StatCard from '@/Components/UI/StatCard.vue'
-import Pagination from '@/Components/UI/Pagination.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
+import StatCard from '@/Components/ui/StatCard.vue'
+import Pagination from '@/Components/ui/Pagination.vue'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
+import { Badge } from '@/Components/ui/badge'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 import type { Payment } from '@/types'
 
 defineOptions({ layout: SchoolLayout })
@@ -40,6 +40,14 @@ onMounted(() => {
 
 const from = ref(props.filters.from)
 const to = ref(props.filters.to)
+
+const methodLabels: Record<string, string> = {
+    cash: 'Efectivo',
+    transfer: 'Transferencia',
+    card: 'Tarjeta',
+    check: 'Cheque',
+    other: 'Otro',
+}
 </script>
 
 <template>
@@ -64,14 +72,17 @@ const to = ref(props.filters.to)
                 <Button variant="outline" as-child>
                     <Link :href="route('school.finance.reports.income', { school: school.slug, from, to })">Filtrar</Link>
                 </Button>
+                <Button variant="outline" as-child>
+                    <a :href="route('school.reports.income.pdf', { school: school.slug, from, to })">Descargar PDF</a>
+                </Button>
             </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <StatCard title="Total del período" :value="Number(summary?.total ?? 0).toFixed(2)" />
-            <StatCard title="Efectivo" :value="Number(summary?.cash ?? 0).toFixed(2)" />
-            <StatCard title="Transferencia" :value="Number(summary?.transfer ?? 0).toFixed(2)" />
-            <StatCard title="Tarjeta" :value="Number(summary?.card ?? 0).toFixed(2)" />
+            <StatCard title="Total del período" :value="$money(summary?.total)" />
+            <StatCard title="Efectivo" :value="$money(summary?.cash)" />
+            <StatCard title="Transferencia" :value="$money(summary?.transfer)" />
+            <StatCard title="Tarjeta" :value="$money(summary?.card)" />
         </div>
 
         <div>
@@ -99,9 +110,9 @@ const to = ref(props.filters.to)
                         <TableCell class="font-medium">{{ payment.receipt_number }}</TableCell>
                         <TableCell>{{ (payment as any).invoice?.student?.full_name ?? '—' }}</TableCell>
                         <TableCell>{{ (payment as any).invoice?.fee_concept?.name ?? '—' }}</TableCell>
-                        <TableCell>${{ Number(payment.amount).toFixed(2) }}</TableCell>
-                        <TableCell>{{ payment.payment_method }}</TableCell>
-                        <TableCell>{{ payment.paid_at }}</TableCell>
+                        <TableCell>{{ $money(payment.amount) }}</TableCell>
+                        <TableCell>{{ methodLabels[payment.payment_method] ?? payment.payment_method }}</TableCell>
+                        <TableCell>{{ $date(payment.paid_at) }}</TableCell>
                         <TableCell>{{ payment.registered_by?.name ?? 'Sistema' }}</TableCell>
                         <TableCell>
                             <a
@@ -120,7 +131,7 @@ const to = ref(props.filters.to)
         </div>
 
         <Pagination
-            v-if="payments.links?.length"
+            v-if="(payments.links?.length ?? 0) > 3"
             :links="payments.links"
         />
     </div>

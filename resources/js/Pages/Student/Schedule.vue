@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import StudentLayout from '@/Layouts/StudentLayout.vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/Components/ui/tabs'
 
 defineOptions({ layout: StudentLayout })
+
+interface ScheduleItem {
+    id: number
+    day_of_week: number
+    start_time: string
+    end_time: string
+    classroom: string | null
+    subject: string | null
+    teacher: string | null
+}
 
 const props = defineProps<{
     student: any
     group: any
+    schedules: ScheduleItem[]
 }>()
 
 const dayLabels: Record<number, string> = {
@@ -30,31 +41,21 @@ const shortDayLabels: Record<number, string> = {
     6: 'S',
 }
 
+const shiftLabels: Record<string, string> = {
+    morning: 'Matutino',
+    afternoon: 'Vespertino',
+    evening: 'Nocturno',
+}
+
 const activeDay = ref(String(new Date().getDay() === 0 ? 1 : Math.min(new Date().getDay(), 6)))
 
-const allSchedules = computed(() => {
-    const groupSubjects = props.group?.group_subjects ?? props.group?.groupSubjects ?? []
-    return groupSubjects.flatMap((gs: any) => {
-        const schedules = gs.schedules ?? []
-        return schedules.map((s: any) => ({
-            id: s.id,
-            day_of_week: Number(s.day_of_week),
-            start_time: s.start_time,
-            end_time: s.end_time,
-            classroom: s.classroom,
-            subject: gs.subject?.name ?? 'Materia',
-            color: gs.subject?.color ?? '#6366f1',
-            teacher: gs.teacher?.full_name ?? 'Docente',
-        }))
-    })
-})
 
-const weekDays = computed(() => [1, 2, 3, 4, 5])
+const weekDays = [1, 2, 3, 4, 5]
 
 function byDay(day: number) {
-    return allSchedules.value
-        .filter((item: any) => Number(item.day_of_week) === day)
-        .sort((a: any, b: any) => String(a.start_time).localeCompare(String(b.start_time)))
+    return props.schedules
+        .filter((item) => item.day_of_week === day)
+        .sort((a, b) => a.start_time.localeCompare(b.start_time))
 }
 </script>
 
@@ -67,7 +68,7 @@ function byDay(day: number) {
                 <CardTitle>
                     {{ group?.display_name ?? group?.name ?? 'Sin grupo asignado' }}
                 </CardTitle>
-                <p class="text-xs text-muted-foreground">Turno: {{ group?.shift ?? '—' }}</p>
+                <p class="text-xs text-muted-foreground">Turno: {{ shiftLabels[group?.shift] ?? '—' }}</p>
             </CardHeader>
         </Card>
 
@@ -86,8 +87,7 @@ function byDay(day: number) {
                             <div
                                 v-for="item in byDay(day)"
                                 :key="item.id"
-                                class="rounded-md border-l-4 bg-background p-2"
-                                :style="{ borderLeftColor: item.color }"
+                                class="rounded-md border-l-4 border-l-indigo-500 bg-background p-2"
                             >
                                 <p class="text-xs font-medium">{{ item.subject }}</p>
                                 <p class="text-[11px] text-muted-foreground">{{ item.teacher }}</p>

@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
+import { formatScore } from '@/lib/grades'
 import StudentLayout from '@/Layouts/StudentLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/Components/ui/button'
+import { Badge } from '@/Components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
 import {
     Select, SelectContent, SelectItem,
     SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 
 defineOptions({ layout: StudentLayout })
 
@@ -29,10 +30,6 @@ const props = defineProps<{
 
 const selectedYearId = computed(() => String(props.schoolYear?.id ?? props.schoolYears?.[0]?.id ?? ''))
 
-const boletaForm = useForm({
-    school_year_id: selectedYearId.value,
-})
-
 const avgFinal = computed(() => {
     const vals = props.finals
         .map((f) => Number(f.average_score))
@@ -42,11 +39,6 @@ const avgFinal = computed(() => {
 })
 
 const approvedCount = computed(() => props.finals.filter((f) => Boolean(f.is_approved)).length)
-
-function sendBoleta(): void {
-    boletaForm.school_year_id = selectedYearId.value
-    boletaForm.post(route('student.boleta'))
-}
 </script>
 
 <template>
@@ -66,7 +58,9 @@ function sendBoleta(): void {
                     </SelectItem>
                 </SelectContent>
             </Select>
-            <Button :disabled="boletaForm.processing" @click="sendBoleta">Descargar boleta</Button>
+            <Button as-child>
+                <a :href="route('student.boleta', { school_year_id: selectedYearId })">Descargar boleta</a>
+            </Button>
         </div>
 
         <Card>
@@ -88,7 +82,7 @@ function sendBoleta(): void {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Materia</TableHead>
-                            <TableHead>Docente</TableHead>
+                            <TableHead class="hidden sm:table-cell">Docente</TableHead>
                             <TableHead>Promedio</TableHead>
                             <TableHead>Resultado</TableHead>
                         </TableRow>
@@ -96,8 +90,8 @@ function sendBoleta(): void {
                     <TableBody>
                         <TableRow v-for="finalGrade in finals" :key="finalGrade.id">
                             <TableCell>{{ finalGrade.group_subject?.subject?.name ?? '—' }}</TableCell>
-                            <TableCell>{{ finalGrade.group_subject?.teacher?.full_name ?? '—' }}</TableCell>
-                            <TableCell>{{ finalGrade.average_score ?? '—' }}</TableCell>
+                            <TableCell class="hidden sm:table-cell">{{ finalGrade.group_subject?.teacher ? `${finalGrade.group_subject.teacher.first_name} ${finalGrade.group_subject.teacher.last_name}` : '—' }}</TableCell>
+                            <TableCell>{{ formatScore(finalGrade.average_score) }}</TableCell>
                             <TableCell>
                                 <Badge :variant="finalGrade.is_approved ? 'default' : 'destructive'">
                                     {{ finalGrade.is_approved ? 'Aprobado' : 'Reprobado' }}
@@ -142,7 +136,7 @@ function sendBoleta(): void {
                                             </Badge>
                                         </div>
                                     </TableCell>
-                                    <TableCell>{{ grade.score ?? grade.value ?? '—' }}</TableCell>
+                                    <TableCell>{{ formatScore(grade.final_score) }}</TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>

@@ -1,5 +1,7 @@
 import { createSSRApp, h } from 'vue';
 import { renderToString } from '@vue/server-renderer';
+import { CanPlugin } from './lib/can';
+import { LabelPlugin } from './lib/labels';
 import { createInertiaApp } from '@inertiajs/vue3';
 import createServer from '@inertiajs/vue3/server';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
@@ -16,6 +18,8 @@ createServer((page) =>
         setup({ App, props, plugin }) {
             return createSSRApp({ render: () => h(App, props) })
                 .use(plugin)
+            .use(CanPlugin)
+            .use(LabelPlugin)
                 .use(ZiggyVue, {
                     ...page.props.ziggy,
                     location: new URL(page.props.ziggy.location),

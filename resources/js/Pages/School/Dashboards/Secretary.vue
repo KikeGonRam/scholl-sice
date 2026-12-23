@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
 import { Users, FileText } from 'lucide-vue-next'
+import { parseDate } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -15,7 +16,7 @@ const props = defineProps<{
 }>()
 
 function formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('es-ES', { month: 'short', day: 'numeric' })
+    return parseDate(dateString).toLocaleDateString('es-MX', { month: 'short', day: 'numeric' })
 }
 </script>
 

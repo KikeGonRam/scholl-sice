@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardFooter, CardHeader } from '@/Components/ui/card'
 import { Pencil, Eye, Trash2, ToggleLeft, ToggleRight, MapPin, Phone, Users } from 'lucide-vue-next'
 import type { School } from '@/types'
 import { useSchools } from '@/composables/useSchools'
@@ -113,7 +113,7 @@ function initials(name: string | null | undefined): string {
         <CardFooter class="flex items-center justify-between border-t pt-3">
             <div class="flex items-center gap-2">
                 <Badge :variant="PLAN_VARIANTS[school.plan] ?? 'secondary'" class="capitalize">
-                    {{ school.plan }}
+                    {{ $label(school.plan) }}
                 </Badge>
                 <Badge :variant="school.active ? 'default' : 'secondary'">
                     {{ school.active ? 'Activa' : 'Inactiva' }}

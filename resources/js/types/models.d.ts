@@ -41,6 +41,8 @@ export interface PaginatedData<T> {
     from: number
     to: number
     links: PaginationLink[]
+    prev_page_url: string | null
+    next_page_url: string | null
 }
 
 export interface PaginationLink {
@@ -111,6 +113,9 @@ export interface SchoolYear {
     deleted_at: string | null
     periods?: Period[]
     periods_count_loaded?: number
+    is_editable: boolean
+    can_activate: boolean
+    can_close: boolean
 }
 
 export type StudentStatus = 'active' | 'inactive' | 'withdrawn'
@@ -157,7 +162,7 @@ export interface Student {
     status: StudentStatus
     withdrawal_date: string | null
     withdrawal_reason: string | null
-    documents: Record<string, string>
+    documents: string[]
     notes: string | null
     created_at: string
     deleted_at: string | null

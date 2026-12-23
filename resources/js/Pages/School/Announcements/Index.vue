@@ -2,27 +2,28 @@
 import { ref, watch, onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Input } from '@/Components/ui/input'
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@/Components/ui/dropdown-menu'
 import { Plus, Search, MoreVertical, Pin, Megaphone, Calendar, Eye } from 'lucide-vue-next'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 import type { PaginatedData } from '@/types'
+import { parseDate } from '@/lib/dates'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -37,8 +38,8 @@ const props = defineProps<{
         is_active: boolean
         published_at: string
         expires_at: string | null
-        views_count: number
-        author: { first_name: string; last_name: string } | null
+        reads_count: number
+        author: { id: number; name: string } | null
     }>
     filters: { type?: string; search?: string }
     types: Record<string, string>
@@ -49,19 +50,19 @@ const { setBreadcrumbs } = useBreadcrumbs()
 onMounted(() => {
     setBreadcrumbs([
         { label: props.school.name },
-        { label: 'Anuncios' },
+        { label: 'Comunicados' },
     ])
 })
 
 const search = ref(props.filters.search ?? '')
-const typeFilter = ref(props.filters.type ?? '')
+const typeFilter = ref(props.filters.type ?? 'all')
 
 watch([search, typeFilter], () => {
     router.get(
         route('school.announcements.index', props.school.slug),
         {
             search: search.value || undefined,
-            type: typeFilter.value || undefined,
+            type: typeFilter.value === 'all' ? undefined : typeFilter.value,
         },
         { preserveState: true, replace: true }
     )
@@ -93,7 +94,7 @@ function getTypeIcon(type: string) {
 }
 
 function formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('es-ES', {
+    return parseDate(dateString).toLocaleDateString('es-MX', {
         year: 'numeric',
         month: 'short',
         day: 'numeric'
@@ -105,27 +106,27 @@ function togglePin(announcement: typeof props.announcements.data[0]) {
 }
 
 function deleteAnnouncement(announcement: typeof props.announcements.data[0]) {
-    if (confirm(`¿Estás seguro de eliminar el anuncio "${announcement.title}"?`)) {
+    if (confirm(`¿Estás seguro de eliminar el comunicado "${announcement.title}"?`)) {
         router.delete(route('school.announcements.destroy', [props.school.slug, announcement.id]))
     }
 }
 </script>
 
 <template>
-    <Head title="Anuncios" />
+    <Head title="Comunicados" />
 
     <div class="space-y-6">
         <div class="flex items-center justify-between">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">Anuncios</h1>
+                <h1 class="text-2xl font-semibold tracking-tight">Comunicados</h1>
                 <p class="text-sm text-muted-foreground mt-1">
                     Comunica información importante a la comunidad escolar
                 </p>
             </div>
-            <Button as-child>
+            <Button v-if="$can('enrollment')" as-child>
                 <Link :href="route('school.announcements.create', school.slug)">
                     <Plus class="size-4 mr-2" />
-                    Nuevo Anuncio
+                    Nuevo Comunicado
                 </Link>
             </Button>
         </div>
@@ -141,7 +142,7 @@ function deleteAnnouncement(announcement: typeof props.announcements.data[0]) {
                         <Search class="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                         <Input 
                             v-model="search"
-                            placeholder="Buscar anuncios..."
+                            placeholder="Buscar comunicados..."
                             class="pl-9"
                         />
                     </div>
@@ -150,7 +151,7 @@ function deleteAnnouncement(announcement: typeof props.announcements.data[0]) {
                             <SelectValue placeholder="Todos los tipos" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="">Todos los tipos</SelectItem>
+                            <SelectItem value="all">Todos los tipos</SelectItem>
                             <SelectItem v-for="(label, key) in types" :key="key" :value="key">
                                 {{ label }}
                             </SelectItem>
@@ -160,7 +161,7 @@ function deleteAnnouncement(announcement: typeof props.announcements.data[0]) {
             </CardContent>
         </Card>
 
-        <!-- Lista de anuncios -->
+        <!-- Lista de comunicados -->
         <div class="grid grid-cols-1 gap-4">
             <Card v-for="announcement in announcements.data" :key="announcement.id" 
                   :class="['transition-all hover:shadow-md', announcement.is_pinned ? 'border-primary/50 bg-primary/5 dark:bg-primary/10' : '']">
@@ -192,17 +193,17 @@ function deleteAnnouncement(announcement: typeof props.announcements.data[0]) {
                                         Ver
                                     </Link>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem as-child>
+                                <DropdownMenuItem v-if="$can('enrollment')" as-child>
                                     <Link :href="route('school.announcements.edit', [school.slug, announcement.id])">
                                         Editar
                                     </Link>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem @click="togglePin(announcement)">
+                                <DropdownMenuItem v-if="$can('enrollment')" @click="togglePin(announcement)">
                                     <Pin class="size-4 mr-2" />
                                     {{ announcement.is_pinned ? 'Desfijar' : 'Fijar' }}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem 
+                                <DropdownMenuItem v-if="$can('enrollment')" 
                                     @click="deleteAnnouncement(announcement)"
                                     class="text-destructive"
                                 >
@@ -222,10 +223,10 @@ function deleteAnnouncement(announcement: typeof props.announcements.data[0]) {
                         </span>
                         <span class="flex items-center gap-1">
                             <Eye class="size-3" />
-                            {{ announcement.views_count }} vistas
+                            {{ announcement.reads_count }} lecturas
                         </span>
                         <span v-if="announcement.author" class="text-muted-foreground">
-                            por {{ announcement.author.first_name }} {{ announcement.author.last_name }}
+                            por {{ announcement.author.name }}
                         </span>
                     </CardDescription>
                 </CardHeader>
@@ -267,17 +268,17 @@ function deleteAnnouncement(announcement: typeof props.announcements.data[0]) {
             </Button>
         </div>
 
-        <!-- Sin anuncios -->
+        <!-- Sin comunicados -->
         <div v-if="announcements.total === 0" class="rounded-lg border border-dashed p-8 text-center">
             <Megaphone class="mx-auto size-12 text-muted-foreground" />
-            <h3 class="mt-4 text-lg font-semibold">No hay anuncios</h3>
+            <h3 class="mt-4 text-lg font-semibold">No hay comunicados</h3>
             <p class="text-muted-foreground mt-1">
-                Crea el primer anuncio para comunicar información importante
+                Crea el primer comunicado para comunicar información importante
             </p>
-            <Button as-child class="mt-4">
+            <Button v-if="$can('enrollment')" as-child class="mt-4">
                 <Link :href="route('school.announcements.create', school.slug)">
                     <Plus class="size-4 mr-2" />
-                    Crear primer anuncio
+                    Crear primer comunicado
                 </Link>
             </Button>
         </div>

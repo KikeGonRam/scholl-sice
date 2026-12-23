@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3'
 import ParentLayout from '@/Layouts/ParentLayout.vue'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
 import { Calendar, CheckCircle2, XCircle, Clock } from 'lucide-vue-next'
+import { parseDate } from '@/lib/dates'
 
 defineOptions({ layout: ParentLayout })
 
@@ -20,7 +21,7 @@ const props = defineProps<{
 }>()
 
 function formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('es-ES', {
+    return parseDate(dateString).toLocaleDateString('es-MX', {
         weekday: 'long',
         year: 'numeric',
         month: 'long',

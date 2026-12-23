@@ -3,21 +3,22 @@ import { ref, watch, onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import { useDebounceFn } from '@vueuse/core'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import StatCard from '@/Components/UI/StatCard.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
+import StatCard from '@/Components/ui/StatCard.vue'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
+import { Badge } from '@/Components/ui/badge'
 import {
     Select, SelectContent, SelectGroup, SelectItem,
     SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 import { Plus, Search, X, BookOpen, Eye, Pencil, Trash2 } from 'lucide-vue-next'
 import type { PaginatedData, Subject } from '@/types'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import Pagination from '@/Components/ui/Pagination.vue'
 
 defineOptions({ layout: SchoolLayout })
 
@@ -74,7 +75,7 @@ function removeSubject(id: number, name: string) {
                 <h1 class="text-2xl font-semibold tracking-tight">Materias</h1>
                 <p class="text-sm text-muted-foreground mt-1">{{ subjects.total }} materias registradas</p>
             </div>
-            <Button as-child>
+            <Button v-if="$can('planning')" as-child>
                 <Link :href="route('school.subjects.create', school.slug)"><Plus class="size-4 mr-2" /> Nueva materia</Link>
             </Button>
         </div>
@@ -136,12 +137,12 @@ function removeSubject(id: number, name: string) {
                         <TableCell>{{ subject.code ?? '—' }}</TableCell>
                         <TableCell>{{ subject.education_level ?? '—' }}</TableCell>
                         <TableCell>{{ subject.weekly_hours }}</TableCell>
-                        <TableCell><Badge :variant="subject.status === 'active' ? 'default' : 'secondary'">{{ subject.status }}</Badge></TableCell>
+                        <TableCell><Badge :variant="subject.status === 'active' ? 'default' : 'secondary'">{{ $label(subject.status) }}</Badge></TableCell>
                         <TableCell class="text-right">
                             <div class="inline-flex gap-1">
                                 <Button variant="ghost" size="icon" as-child><Link :href="route('school.subjects.show', { school: school.slug, subject: subject.id })"><Eye class="size-4" /></Link></Button>
-                                <Button variant="ghost" size="icon" as-child><Link :href="route('school.subjects.edit', { school: school.slug, subject: subject.id })"><Pencil class="size-4" /></Link></Button>
-                                <Button variant="ghost" size="icon" class="text-destructive" @click="removeSubject(subject.id, subject.name)"><Trash2 class="size-4" /></Button>
+                                <Button v-if="$can('planning')" variant="ghost" size="icon" as-child><Link :href="route('school.subjects.edit', { school: school.slug, subject: subject.id })"><Pencil class="size-4" /></Link></Button>
+                                <Button v-if="$can('planning')" variant="ghost" size="icon" class="text-destructive" @click="removeSubject(subject.id, subject.name)"><Trash2 class="size-4" /></Button>
                             </div>
                         </TableCell>
                     </TableRow>
@@ -151,5 +152,6 @@ function removeSubject(id: number, name: string) {
                 </TableBody>
             </Table>
         </div>
+        <Pagination v-if="subjects.last_page > 1" :links="subjects.links" />
     </div>
 </template>

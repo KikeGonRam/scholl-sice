@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3'
+import { Head, router } from '@inertiajs/vue3'
 import ParentLayout from '@/Layouts/ParentLayout.vue'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { parseDate } from '@/lib/dates'
 import { DollarSign } from 'lucide-vue-next'
 
 defineOptions({ layout: ParentLayout })
@@ -23,11 +25,16 @@ const props = defineProps<{
 }>()
 
 function formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('es-ES', {
+    return parseDate(dateString).toLocaleDateString('es-MX', {
         year: 'numeric',
         month: 'long',
         day: 'numeric'
     })
+}
+
+// Los importes llegan como texto ("1500.00") porque la base usa decimales.
+function money(amount: number | string | null): string {
+    return Number(amount ?? 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
 }
 
 function getStatusBadgeVariant(status: string): 'default' | 'secondary' | 'destructive' | 'outline' {
@@ -72,7 +79,7 @@ function getStatusLabel(status: string): string {
                 </CardHeader>
                 <CardContent>
                     <div class="text-2xl font-bold">
-                        ${{ totals.total_charged?.toLocaleString('es-MX', { minimumFractionDigits: 2 }) ?? '0.00' }}
+                        {{ money(totals.total_charged) }}
                     </div>
                 </CardContent>
             </Card>
@@ -82,7 +89,7 @@ function getStatusLabel(status: string): string {
                 </CardHeader>
                 <CardContent>
                     <div class="text-2xl font-bold text-emerald-600">
-                        ${{ totals.total_paid?.toLocaleString('es-MX', { minimumFractionDigits: 2 }) ?? '0.00' }}
+                        {{ money(totals.total_paid) }}
                     </div>
                 </CardContent>
             </Card>
@@ -92,7 +99,7 @@ function getStatusLabel(status: string): string {
                 </CardHeader>
                 <CardContent>
                     <div class="text-2xl font-bold" :class="totals.total_balance > 0 ? 'text-red-600' : 'text-emerald-600'">
-                        ${{ totals.total_balance?.toLocaleString('es-MX', { minimumFractionDigits: 2 }) ?? '0.00' }}
+                        {{ money(totals.total_balance) }}
                     </div>
                 </CardContent>
             </Card>
@@ -114,7 +121,7 @@ function getStatusLabel(status: string): string {
                             <div>
                                 <div class="font-medium">{{ invoice.fee_concept?.name || 'Sin concepto' }}</div>
                                 <div class="text-xs text-muted-foreground">
-                                    {{ invoice.reference_month || formatDate(issue_date) }}
+                                    {{ invoice.reference_month || formatDate(invoice.issue_date) }}
                                 </div>
                             </div>
                             <Badge :variant="getStatusBadgeVariant(invoice.status)">
@@ -126,9 +133,9 @@ function getStatusLabel(status: string): string {
                                 Vence: {{ formatDate(invoice.due_date) }}
                             </div>
                             <div class="font-medium">
-                                ${{ invoice.total?.toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}
+                                {{ money(invoice.total) }}
                                 <span v-if="invoice.paid_amount > 0" class="text-muted-foreground text-xs">
-                                    (Pagado: ${{ invoice.paid_amount?.toLocaleString('es-MX', { minimumFractionDigits: 2 }) }})
+                                    (Pagado: {{ money(invoice.paid_amount) }})
                                 </span>
                             </div>
                         </div>
@@ -151,11 +158,3 @@ function getStatusLabel(status: string): string {
         </Card>
     </div>
 </template>
-
-<script lang="ts">
-import { Button } from '@/components/ui/button'
-
-export default {
-    components: { Button }
-}
-</script>

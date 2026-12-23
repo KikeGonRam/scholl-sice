@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Link } from '@inertiajs/vue3'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/Components/ui/button'
 
 type PaginationLink = {
     url: string | null

@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import { LogOut, User } from 'lucide-vue-next'
-import AppBreadcrumbs from '@/Components/UI/AppBreadcrumbs.vue'
-import AppThemeToggle from '@/Components/UI/AppThemeToggle.vue'
+import AppBreadcrumbs from '@/Components/ui/AppBreadcrumbs.vue'
+import AppThemeToggle from '@/Components/ui/AppThemeToggle.vue'
 
 const page = usePage()
 

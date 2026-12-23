@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
+import { Button } from '@/Components/ui/button'
+import { Badge } from '@/Components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Separator } from '@/Components/ui/separator'
 import { ArrowLeft, Pencil, MapPin, Phone, Mail, Globe, Users, GraduationCap, User } from 'lucide-vue-next'
 import type { School } from '@/types'
 import { useSchools } from '@/composables/useSchools'
@@ -145,7 +145,7 @@ function initials(name: string | null | undefined): string {
                     <Separator />
                     <div class="flex items-center justify-between">
                         <span class="text-muted-foreground">Plan contratado</span>
-                        <Badge class="capitalize">{{ school.plan }}</Badge>
+                        <Badge class="capitalize">{{ $label(school.plan) }}</Badge>
                     </div>
                     <div v-if="school.cct" class="flex items-center justify-between">
                         <span class="text-muted-foreground">Clave CCT</span>

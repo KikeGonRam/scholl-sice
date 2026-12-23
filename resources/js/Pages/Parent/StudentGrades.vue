@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3'
 import ParentLayout from '@/Layouts/ParentLayout.vue'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { formatScore, scoreColor } from '@/lib/grades'
 
 defineOptions({ layout: ParentLayout })
 
@@ -21,7 +22,7 @@ const props = defineProps<{
         average_score: number | null
         literal_grade: string | null
         is_approved: boolean
-        groupSubject: {
+        group_subject: {
             subject: {
                 id: number
                 name: string
@@ -30,16 +31,8 @@ const props = defineProps<{
         }
     }>
     schoolYear: { id: number; name: string } | null
+    maxScore: number
 }>()
-
-function getGradeColor(score: number | null): string {
-    if (!score) return 'bg-muted'
-    if (score >= 90) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-    if (score >= 80) return 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
-    if (score >= 70) return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300'
-    if (score >= 60) return 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300'
-    return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
-}
 </script>
 
 <template>
@@ -84,14 +77,14 @@ function getGradeColor(score: number | null): string {
                         <tbody>
                             <tr v-for="final in finals" :key="final.id" class="border-b">
                                 <td class="px-4 py-3 font-medium">
-                                    {{ final.groupSubject.subject.name }}
+                                    {{ final.group_subject.subject.name }}
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     <span 
                                         class="inline-flex items-center justify-center px-3 py-1 rounded text-sm font-bold"
-                                        :class="getGradeColor(final.average_score)"
+                                        :class="scoreColor(final.average_score, maxScore)"
                                     >
-                                        {{ final.average_score?.toFixed(2) ?? 'N/A' }}
+                                        {{ formatScore(final.average_score) }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-center">

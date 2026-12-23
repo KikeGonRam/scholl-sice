@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
 import StudentLayout from '@/Layouts/StudentLayout.vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 
 defineOptions({ layout: StudentLayout })
 
@@ -26,22 +26,22 @@ function receiptUrl(invoice: any): string | null {
     <Head title="Estado de cuenta" />
 
     <div class="space-y-4">
-        <div class="grid grid-cols-3 gap-3">
-            <Card><CardContent class="pt-4"><p class="text-xs text-muted-foreground">Total cargado</p><p class="text-xl font-bold">${{ Number(totals?.total_charged ?? 0).toFixed(2) }}</p></CardContent></Card>
-            <Card><CardContent class="pt-4"><p class="text-xs text-muted-foreground">Total pagado</p><p class="text-xl font-bold text-emerald-600">${{ Number(totals?.total_paid ?? 0).toFixed(2) }}</p></CardContent></Card>
-            <Card><CardContent class="pt-4"><p class="text-xs text-muted-foreground">Saldo pendiente</p><p class="text-xl font-bold" :class="Number(totals?.total_balance ?? 0) > 0 ? 'text-amber-600' : 'text-foreground'">${{ Number(totals?.total_balance ?? 0).toFixed(2) }}</p></CardContent></Card>
+        <div class="grid gap-3 sm:grid-cols-3">
+            <Card><CardContent class="flex items-baseline justify-between p-4 sm:block"><p class="text-xs text-muted-foreground">Total cargado</p><p class="text-xl font-bold">{{ $money(totals?.total_charged) }}</p></CardContent></Card>
+            <Card><CardContent class="flex items-baseline justify-between p-4 sm:block"><p class="text-xs text-muted-foreground">Total pagado</p><p class="text-xl font-bold text-emerald-600">{{ $money(totals?.total_paid) }}</p></CardContent></Card>
+            <Card><CardContent class="flex items-baseline justify-between p-4 sm:block"><p class="text-xs text-muted-foreground">Saldo pendiente</p><p class="text-xl font-bold" :class="Number(totals?.total_balance ?? 0) > 0 ? 'text-amber-600' : 'text-foreground'">{{ $money(totals?.total_balance) }}</p></CardContent></Card>
         </div>
 
         <Card>
-            <CardHeader><CardTitle>Facturas</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Cargos</CardTitle></CardHeader>
             <CardContent class="p-0">
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Folio</TableHead>
+                            <TableHead class="hidden sm:table-cell">Folio</TableHead>
                             <TableHead>Concepto</TableHead>
                             <TableHead>Total</TableHead>
-                            <TableHead>Pagado</TableHead>
+                            <TableHead class="hidden sm:table-cell">Pagado</TableHead>
                             <TableHead>Saldo</TableHead>
                             <TableHead>Vencimiento</TableHead>
                             <TableHead>Estatus</TableHead>
@@ -50,12 +50,12 @@ function receiptUrl(invoice: any): string | null {
                     </TableHeader>
                     <TableBody>
                         <TableRow v-for="invoice in invoices.data" :key="invoice.id">
-                            <TableCell class="font-medium">{{ invoice.folio }}</TableCell>
+                            <TableCell class="hidden font-medium sm:table-cell">{{ invoice.folio }}</TableCell>
                             <TableCell>{{ invoice.fee_concept?.name ?? '—' }}</TableCell>
-                            <TableCell>${{ Number(invoice.total).toFixed(2) }}</TableCell>
-                            <TableCell>${{ Number(invoice.paid_amount).toFixed(2) }}</TableCell>
-                            <TableCell>${{ Number(invoice.balance).toFixed(2) }}</TableCell>
-                            <TableCell>{{ invoice.due_date }}</TableCell>
+                            <TableCell>{{ $money(invoice.total) }}</TableCell>
+                            <TableCell class="hidden sm:table-cell">{{ $money(invoice.paid_amount) }}</TableCell>
+                            <TableCell>{{ $money(invoice.balance) }}</TableCell>
+                            <TableCell>{{ $date(invoice.due_date) }}</TableCell>
                             <TableCell>
                                 <Badge :variant="invoice.status === 'paid' ? 'default' : (invoice.status === 'overdue' ? 'destructive' : 'secondary')">
                                     {{ invoice.status_label ?? invoice.status }}
@@ -78,7 +78,7 @@ function receiptUrl(invoice: any): string | null {
             </CardContent>
         </Card>
 
-        <div v-if="invoices.links?.length" class="flex items-center justify-center gap-1">
+        <div v-if="(invoices.links?.length ?? 0) > 3" class="flex items-center justify-center gap-1">
             <template v-for="link in invoices.links" :key="link.label">
                 <Link
                     v-if="link.url"

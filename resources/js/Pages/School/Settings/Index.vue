@@ -1,27 +1,31 @@
 <script setup lang="ts">
+import InputError from '@/Components/InputError.vue'
+import {
+    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/Components/ui/select'
 import { computed, onMounted, ref } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import { toast } from 'vue-sonner'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
+import { Label } from '@/Components/ui/label'
+import { Textarea } from '@/Components/ui/textarea'
+import { Badge } from '@/Components/ui/badge'
+import { Checkbox } from '@/Components/ui/checkbox'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
 import {
     Tabs, TabsContent, TabsList, TabsTrigger,
-} from '@/components/ui/tabs'
+} from '@/Components/ui/tabs'
 import {
     Dialog, DialogContent, DialogFooter,
     DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/Components/ui/dialog'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 import type {
     GradeRubricFull,
     GradingConfigFull,
@@ -45,7 +49,6 @@ const props = defineProps<{
     notifications: NotificationSettings
     users: PaginatedData<SchoolUser>
     roles: RoleOption[]
-    apiKey: string
 }>()
 
 const { setBreadcrumbs } = useBreadcrumbs()
@@ -246,15 +249,6 @@ function destroyUser(user: SchoolUser): void {
         school: props.school.slug,
         user: user.id,
     }), { preserveScroll: true })
-}
-
-async function copyApiKey(): Promise<void> {
-    try {
-        await navigator.clipboard.writeText(props.apiKey)
-        toast.success('API key copiada al portapapeles.')
-    } catch {
-        toast.error('No se pudo copiar la API key. Copiala manualmente.')
-    }
 }
 </script>
 
@@ -484,18 +478,19 @@ async function copyApiKey(): Promise<void> {
                         <DialogContent>
                             <DialogHeader><DialogTitle>Nuevo usuario</DialogTitle></DialogHeader>
                             <div class="space-y-3">
-                                <div class="space-y-1.5"><Label>Nombre *</Label><Input v-model="newUserForm.name" /></div>
-                                <div class="space-y-1.5"><Label>Email *</Label><Input v-model="newUserForm.email" type="email" /></div>
-                                <div class="space-y-1.5"><Label>Contraseña *</Label><Input v-model="newUserForm.password" type="password" /></div>
-                                <div class="space-y-1.5"><Label>Confirmar contraseña *</Label><Input v-model="newUserForm.password_confirmation" type="password" /></div>
+                                <div class="space-y-1.5"><Label for="new_name">Nombre *</Label><Input id="new_name" v-model="newUserForm.name" /><InputError :message="newUserForm.errors.name" /></div>
+                                <div class="space-y-1.5"><Label for="new_email">Email *</Label><Input id="new_email" v-model="newUserForm.email" type="email" /><InputError :message="newUserForm.errors.email" /></div>
+                                <div class="space-y-1.5"><Label for="new_password">Contraseña *</Label><Input id="new_password" v-model="newUserForm.password" type="password" /><InputError :message="newUserForm.errors.password" /></div>
+                                <div class="space-y-1.5"><Label for="new_password_confirmation">Confirmar contraseña *</Label><Input id="new_password_confirmation" v-model="newUserForm.password_confirmation" type="password" /></div>
                                 <div class="space-y-1.5">
-                                    <Label>Rol *</Label>
+                                    <Label for="new_role">Rol *</Label>
                                     <Select v-model="newUserForm.role">
-                                        <SelectTrigger><SelectValue placeholder="Selecciona un rol" /></SelectTrigger>
+                                        <SelectTrigger id="new_role"><SelectValue placeholder="Selecciona un rol" /></SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem v-for="role in roleOptions" :key="role" :value="role">{{ role }}</SelectItem>
+                                            <SelectItem v-for="role in roleOptions" :key="role" :value="role">{{ $label(role) }}</SelectItem>
                                         </SelectContent>
                                     </Select>
+                                    <InputError :message="newUserForm.errors.role" />
                                 </div>
                             </div>
                             <DialogFooter>
@@ -513,7 +508,7 @@ async function copyApiKey(): Promise<void> {
                                 <Select v-model="roleForm.role">
                                     <SelectTrigger><SelectValue /></SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem v-for="role in roleOptions" :key="role" :value="role">{{ role }}</SelectItem>
+                                        <SelectItem v-for="role in roleOptions" :key="role" :value="role">{{ $label(role) }}</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -572,7 +567,7 @@ async function copyApiKey(): Promise<void> {
                                         </TableCell>
                                         <TableCell class="font-medium">{{ user.name }}</TableCell>
                                         <TableCell>{{ user.email }}</TableCell>
-                                        <TableCell>{{ user.roles?.[0]?.name ?? 'Sin rol' }}</TableCell>
+                                        <TableCell>{{ user.roles?.[0] ? $label(user.roles[0].name) : 'Sin rol' }}</TableCell>
                                         <TableCell>
                                             <Badge :variant="user.active ? 'default' : 'secondary'">{{ user.active ? 'Activo' : 'Inactivo' }}</Badge>
                                         </TableCell>
@@ -590,7 +585,7 @@ async function copyApiKey(): Promise<void> {
                         </CardContent>
                     </Card>
 
-                    <div v-if="users.links?.length" class="flex items-center justify-center gap-1">
+                    <div v-if="(users.links?.length ?? 0) > 3" class="flex items-center justify-center gap-1">
                         <template v-for="link in users.links" :key="link.label">
                             <Button v-if="link.url" as-child size="sm" :variant="link.active ? 'default' : 'outline'">
                                 <Link :href="link.url" v-html="link.label" />
@@ -614,13 +609,6 @@ async function copyApiKey(): Promise<void> {
                     <Card>
                         <CardHeader><CardTitle>Google Workspace</CardTitle></CardHeader>
                         <CardContent><Badge variant="secondary">Próximamente</Badge></CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader><CardTitle>API Key del sistema</CardTitle></CardHeader>
-                        <CardContent class="space-y-3">
-                            <Input :model-value="apiKey" readonly />
-                            <Button variant="outline" @click="copyApiKey">Copiar</Button>
-                        </CardContent>
                     </Card>
                 </div>
             </TabsContent>

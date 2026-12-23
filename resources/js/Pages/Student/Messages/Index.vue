@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
+import InputError from '@/Components/InputError.vue'
 import StudentLayout from '@/Layouts/StudentLayout.vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
+import { Label } from '@/Components/ui/label'
+import { Textarea } from '@/Components/ui/textarea'
+import { Badge } from '@/Components/ui/badge'
 import {
     Dialog, DialogContent, DialogFooter,
     DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/Components/ui/dialog'
+import Pagination from '@/Components/ui/Pagination.vue'
 
 defineOptions({ layout: StudentLayout })
 
@@ -20,7 +22,7 @@ const me = computed(() => (page.props.auth as any)?.user)
 
 const props = defineProps<{
     student: any
-    threads: { data: any[]; links?: any[] }
+    threads: { data: any[]; links: any[]; last_page: number }
     teachers: any[]
 }>()
 
@@ -77,8 +79,9 @@ function initials(name: string | null | undefined): string {
 
                 <div class="space-y-3">
                     <div class="space-y-1.5">
-                        <Label>Docente</Label>
+                        <Label for="recipient">Docente</Label>
                         <select
+                            id="recipient"
                             v-model="form.recipient_user_id"
                             class="flex h-10 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
@@ -91,16 +94,19 @@ function initials(name: string | null | undefined): string {
                                 {{ teacher.first_name }} {{ teacher.last_name }} · {{ teacher.specialty ?? 'General' }}
                             </option>
                         </select>
+                        <InputError :message="form.errors.recipient_user_id" />
                     </div>
 
                     <div class="space-y-1.5">
-                        <Label>Asunto</Label>
-                        <Input v-model="form.subject" maxlength="200" />
+                        <Label for="subject">Asunto</Label>
+                        <Input id="subject" v-model="form.subject" maxlength="200" />
+                        <InputError :message="form.errors.subject" />
                     </div>
 
                     <div class="space-y-1.5">
-                        <Label>Mensaje</Label>
-                        <Textarea v-model="form.body" rows="5" maxlength="5000" />
+                        <Label for="body">Mensaje</Label>
+                        <Textarea id="body" v-model="form.body" rows="5" maxlength="5000" />
+                        <InputError :message="form.errors.body" />
                     </div>
                 </div>
 
@@ -143,5 +149,6 @@ function initials(name: string | null | undefined): string {
                 </CardContent>
             </Card>
         </div>
+        <Pagination v-if="threads.last_page > 1" :links="threads.links" />
     </div>
 </template>

@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
 import { onMounted } from 'vue'
-import AppLayout from '@/Layouts/AppLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import SchoolLayout from '@/Layouts/SchoolLayout.vue'
+import { Button } from '@/Components/ui/button'
+import { Badge } from '@/Components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
 import {
     Table, TableBody, TableCell,
     TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
-import { Separator } from '@/components/ui/separator'
+} from '@/Components/ui/table'
+import { Separator } from '@/Components/ui/separator'
 import { ArrowLeft, Pencil, Play, X, Copy, Lock } from 'lucide-vue-next'
 import type { SchoolYear } from '@/types'
 import { useSchoolYears } from '@/composables/useSchoolYears'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 
-defineOptions({ layout: AppLayout })
+defineOptions({ layout: SchoolLayout })
 
 const props = defineProps<{
     school     : { id: number; name: string; slug: string }
@@ -87,7 +87,7 @@ function fmt(date: string | null): string {
             <!-- Acciones -->
             <div class="flex gap-2 flex-wrap justify-end">
                 <Button
-                    v-if="schoolYear.is_editable"
+                    v-if="$can('planning') && (schoolYear.is_editable)"
                     variant="outline"
                     size="sm"
                     as-child
@@ -98,7 +98,7 @@ function fmt(date: string | null): string {
                     </Link>
                 </Button>
                 <Button
-                    v-if="schoolYear.can_activate"
+                    v-if="$can('planning') && (schoolYear.can_activate)"
                     variant="outline"
                     size="sm"
                     :disabled="isProcessing"
@@ -107,7 +107,7 @@ function fmt(date: string | null): string {
                     <Play class="size-4 mr-1.5" /> Activar
                 </Button>
                 <Button
-                    v-if="schoolYear.can_close"
+                    v-if="$can('planning') && (schoolYear.can_close)"
                     variant="outline"
                     size="sm"
                     :disabled="isProcessing"
@@ -115,7 +115,7 @@ function fmt(date: string | null): string {
                 >
                     <X class="size-4 mr-1.5" /> Cerrar ciclo
                 </Button>
-                <Button
+                <Button v-if="$can('planning')"
                     variant="ghost"
                     size="sm"
                     :disabled="isProcessing"
@@ -140,7 +140,7 @@ function fmt(date: string | null): string {
                     </div>
                     <div>
                         <p class="text-muted-foreground">Tipo de período</p>
-                        <p class="font-medium capitalize">{{ schoolYear.period_type }}</p>
+                        <p class="font-medium capitalize">{{ $label(schoolYear.period_type) }}</p>
                     </div>
                     <div>
                         <p class="text-muted-foreground">Total períodos</p>

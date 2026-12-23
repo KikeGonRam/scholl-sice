@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import SuperAdminLayout from '@/Layouts/SuperAdminLayout.vue'
-import StatCard from '@/Components/UI/StatCard.vue'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import StatCard from '@/Components/ui/StatCard.vue'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
 import { Link } from '@inertiajs/vue3'
 import type { DashboardStats } from '@/types/models'
 

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
-import { toast } from 'vue-sonner'
-import { Toaster } from '@/components/ui/sonner'
-import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { useFlashToasts } from '@/composables/useFlashToasts'
+import { Toaster } from '@/Components/ui/sonner'
+import { Button } from '@/Components/ui/button'
+import { Avatar, AvatarFallback, AvatarImage } from '@/Components/ui/avatar'
 import {
-    LayoutDashboard, BookOpen, Calendar, DollarSign, Bell,
-    UserCircle, LogOut, Users,
-} from 'lucide-vue-next'
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+    DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/Components/ui/dropdown-menu'
+import { Bell, LayoutDashboard, LogOut, UserCircle, Users } from 'lucide-vue-next'
 import { useAppearance } from '@/composables/useAppearance'
 
 const page = usePage()
@@ -16,15 +17,7 @@ const user = computed(() => (page.props.auth as any)?.user)
 
 const { toggleAppearance, isDark } = useAppearance()
 
-watch(
-    () => page.props.flash,
-    (flash: any) => {
-        if (flash?.success) toast.success(flash.success)
-        if (flash?.error)   toast.error(flash.error)
-        if (flash?.info)    toast.info(flash.info)
-    },
-    { deep: true }
-)
+useFlashToasts()
 
 function initials(name: string | null | undefined): string {
     if (!name) return '??'
@@ -36,13 +29,14 @@ function logout() { router.post(route('logout')) }
 
 const navItems = [
     { label: 'Inicio',         href: route('parent.dashboard'),     icon: LayoutDashboard },
-    { label: 'Mis Hijos',      href: route('parent.dashboard'),     icon: Users           },
-    { label: 'Calificaciones', href: '#',                           icon: BookOpen        },
-    { label: 'Asistencias',    href: '#',                           icon: Calendar        },
-    { label: 'Pagos',          href: '#',                           icon: DollarSign      },
+    // Calificaciones, asistencia y pagos se abren desde la tarjeta de cada hijo.
     { label: 'Avisos',         href: route('parent.announcements'), icon: Bell            },
     { label: 'Perfil',         href: route('profile.show'),         icon: UserCircle      },
 ]
+
+function path(href: string): string {
+    return href.replace(window.location.origin, '')
+}
 </script>
 
 <template>
@@ -80,7 +74,7 @@ const navItems = [
                     <!-- User menu -->
                     <DropdownMenu>
                         <DropdownMenuTrigger as-child>
-                            <Button variant="ghost" size="icon" class="text-white hover:bg-white/20">
+                            <Button variant="ghost" size="icon" class="text-white hover:bg-white/20" aria-label="Mi cuenta">
                                 <Avatar class="size-7">
                                     <AvatarImage :src="user?.profile_photo_url" />
                                     <AvatarFallback class="bg-purple-200 text-purple-700 text-xs">
@@ -103,12 +97,6 @@ const navItems = [
                                     Perfil
                                 </Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem as-child>
-                                <Link :href="route('profile.edit')" class="flex items-center gap-2">
-                                    <UserCircle class="size-4" />
-                                    Configuración
-                                </Link>
-                            </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem @click="logout" class="flex items-center gap-2 text-destructive">
                                 <LogOut class="size-4" />
@@ -126,7 +114,7 @@ const navItems = [
                 <div class="flex gap-1 overflow-x-auto py-2">
                     <Link v-for="item in navItems" :key="item.label" :href="item.href"
                           class="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors"
-                          :class="page.url.startsWith(item.href.replace(window.location.origin, ''))
+                          :class="page.url.startsWith(path(item.href))
                               ? 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300'
                               : 'text-muted-foreground hover:bg-muted hover:text-foreground'">
                         <component :is="item.icon" class="size-4" />

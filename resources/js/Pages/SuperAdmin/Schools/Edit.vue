@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Separator } from '@/components/ui/separator'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
+import { Label } from '@/Components/ui/label'
+import { Textarea } from '@/Components/ui/textarea'
+import { Separator } from '@/Components/ui/separator'
+import { Checkbox } from '@/Components/ui/checkbox'
 import { ArrowLeft, Save } from 'lucide-vue-next'
 import type { School, EducationLevel } from '@/types'
 

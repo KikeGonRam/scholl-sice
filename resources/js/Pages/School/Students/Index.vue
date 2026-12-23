@@ -4,13 +4,13 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import { useDebounceFn } from '@vueuse/core'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
 import StudentCard from '@/Components/Students/StudentCard.vue'
-import StatCard from '@/Components/UI/StatCard.vue'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import StatCard from '@/Components/ui/StatCard.vue'
+import { Button } from '@/Components/ui/button'
+import { Input } from '@/Components/ui/input'
 import {
     Select, SelectContent, SelectGroup, SelectItem,
     SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+} from '@/Components/ui/select'
 import { Plus, Search, X, Users, UserCheck, UserX } from 'lucide-vue-next'
 import type { Student, PaginatedData } from '@/types'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
@@ -77,7 +77,7 @@ const hasFilters = () => search.value || status.value !== 'all' || level.value !
                     {{ students.total }} alumno{{ students.total !== 1 ? 's' : '' }} registrado{{ students.total !== 1 ? 's' : '' }}
                 </p>
             </div>
-            <Button as-child>
+            <Button v-if="$can('enrollment')" as-child>
                 <Link :href="route('school.students.create', school.slug)">
                     <Plus class="size-4 mr-2" /> Nuevo alumno
                 </Link>

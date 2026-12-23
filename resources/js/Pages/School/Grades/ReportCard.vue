@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import SchoolLayout from '@/Layouts/SchoolLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@/Components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Badge } from '@/Components/ui/badge'
+import { formatScore, scoreColor } from '@/lib/grades'
 import { ArrowLeft, Download, Printer } from 'lucide-vue-next'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
 
@@ -20,12 +21,11 @@ const props = defineProps<{
         grade?: string
         group?: string
         education_level?: string
-        user?: { email?: string }
-        guardians?: Array<{ first_name: string; last_name: string; relationship: string; email?: string }>
     }
     finalGrades: Array<{
         id: number
-        groupSubject: {
+        group_subject_id: number
+        group_subject: {
             id: number
             subject: { id: number; name: string; code?: string }
             group: { id: number; name: string; grade: string }
@@ -37,6 +37,7 @@ const props = defineProps<{
     periods: Array<{ id: number; name: string; number: number }>
     periodGrades: Record<number, Array<{
         id: number
+        group_subject_id: number
         final_score: number | null
         literal_grade: string | null
         is_approved: boolean
@@ -59,13 +60,19 @@ function printReport() {
     window.print()
 }
 
-function getAverageColor(score: number | null): string {
-    if (!score) return 'bg-muted'
-    if (score >= 90) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100'
-    if (score >= 80) return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100'
-    if (score >= 70) return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100'
-    if (score >= 60) return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100'
-    return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100'
+const maxScore = Number(props.gradingConfig?.max_score ?? 10)
+
+const average = computed(() => {
+    const scores = props.finalGrades
+        .filter((grade) => grade.average_score !== null)
+        .map((grade) => Number(grade.average_score))
+
+    return scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null
+})
+
+function periodScore(periodId: number, groupSubjectId: number): number | null {
+    return props.periodGrades[periodId]
+        ?.find((grade) => grade.group_subject_id === groupSubjectId)?.final_score ?? null
 }
 </script>
 
@@ -91,9 +98,11 @@ function getAverageColor(score: number | null): string {
                     <Printer class="size-4 mr-2" />
                     Imprimir
                 </Button>
-                <Button variant="outline">
-                    <Download class="size-4 mr-2" />
-                    Descargar PDF
+                <Button variant="outline" as-child>
+                    <a :href="route('school.reports.report-card.pdf', [school.slug, student.id])">
+                        <Download class="size-4 mr-2" />
+                        Descargar PDF
+                    </a>
                 </Button>
             </div>
         </div>
@@ -156,27 +165,22 @@ function getAverageColor(score: number | null): string {
                         <tbody>
                             <tr v-for="finalGrade in finalGrades" :key="finalGrade.id" class="border-b">
                                 <td class="px-4 py-3 font-medium">
-                                    {{ finalGrade.groupSubject.subject.name }}
+                                    {{ finalGrade.group_subject.subject.name }}
                                 </td>
                                 <td v-for="period in periods" :key="period.id" class="px-4 py-3 text-center">
-                                    <template v-if="periodGrades[period.id]">
-                                        <span 
-                                            v-for="grade in periodGrades[period.id]" 
-                                            :key="grade.id"
-                                            class="inline-flex items-center justify-center px-2 py-1 rounded text-xs font-medium"
-                                            :class="getAverageColor(grade.final_score)"
-                                        >
-                                            {{ grade.final_score?.toFixed(1) || 'N/A' }}
-                                        </span>
-                                    </template>
-                                    <span v-else class="text-muted-foreground">-</span>
+                                    <span
+                                        class="inline-flex items-center justify-center px-2 py-1 rounded text-xs font-medium"
+                                        :class="scoreColor(periodScore(period.id, finalGrade.group_subject_id), maxScore)"
+                                    >
+                                        {{ formatScore(periodScore(period.id, finalGrade.group_subject_id)) }}
+                                    </span>
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     <span 
                                         class="inline-flex items-center justify-center px-3 py-1 rounded text-sm font-bold"
-                                        :class="getAverageColor(finalGrade.average_score)"
+                                        :class="scoreColor(finalGrade.average_score, maxScore)"
                                     >
-                                        {{ finalGrade.average_score?.toFixed(2) || 'N/A' }}
+                                        {{ formatScore(finalGrade.average_score) }}
                                         <span v-if="finalGrade.literal_grade" class="ml-1 text-xs">
                                             ({{ finalGrade.literal_grade }})
                                         </span>
@@ -217,10 +221,7 @@ function getAverageColor(score: number | null): string {
                     </div>
                     <div class="text-center p-4 rounded-lg bg-blue-100 dark:bg-blue-900">
                         <div class="text-2xl font-bold text-blue-700 dark:text-blue-300">
-                            {{ finalGrades.length > 0 
-                                ? (finalGrades.reduce((acc, g) => acc + (g.average_score || 0), 0) / finalGrades.length).toFixed(2)
-                                : '0.00' 
-                            }}
+                            {{ formatScore(average) }}
                         </div>
                         <div class="text-sm text-blue-600 dark:text-blue-400">Promedio General</div>
                     </div>

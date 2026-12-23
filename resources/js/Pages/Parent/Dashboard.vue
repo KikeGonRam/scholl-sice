@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
 import ParentLayout from '@/Layouts/ParentLayout.vue'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card'
+import { Button } from '@/Components/ui/button'
+import { Badge } from '@/Components/ui/badge'
 import { BookOpen, Calendar, DollarSign, TrendingUp, Users, Megaphone } from 'lucide-vue-next'
+import { formatDate } from '@/lib/dates'
 
 defineOptions({ layout: ParentLayout })
 
@@ -45,6 +46,14 @@ function getAttendancePercent(stats: Record<string, number>): number {
     const total = Object.values(stats).reduce((a, b) => a + b, 0)
     if (total === 0) return 100
     return Math.round((stats['present'] || 0) / total * 100)
+}
+
+const typeLabels: Record<string, string> = {
+    general: 'General',
+    academic: 'Académico',
+    administrative: 'Administrativo',
+    event: 'Evento',
+    urgent: 'Urgente',
 }
 
 function getTypeBadgeVariant(type: string): 'default' | 'secondary' | 'destructive' | 'outline' {
@@ -92,7 +101,7 @@ function getTypeBadgeVariant(type: string): 'default' | 'secondary' | 'destructi
                                         {{ item.student.first_name }} {{ item.student.last_name }}
                                     </CardTitle>
                                     <CardDescription>
-                                        {{ item.student.grade }}° "{{ item.student.group }}" - {{ item.student.education_level }}
+                                        {{ item.student.grade }}° "{{ item.student.group }}" - {{ $label(item.student.education_level) }}
                                     </CardDescription>
                                 </div>
                             </div>
@@ -143,7 +152,7 @@ function getTypeBadgeVariant(type: string): 'default' | 'secondary' | 'destructi
                                     Adeudo pendiente
                                 </div>
                                 <div class="text-lg font-bold text-red-700 dark:text-red-300">
-                                    ${{ item.totalDebt.toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}
+                                    ${{ Number(item.totalDebt).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}
                                 </div>
                             </div>
 
@@ -183,13 +192,13 @@ function getTypeBadgeVariant(type: string): 'default' | 'secondary' | 'destructi
             </div>
         </div>
 
-        <!-- Anuncios recientes -->
+        <!-- Comunicados recientes -->
         <Card v-if="announcements.length > 0">
             <CardHeader>
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
                         <Megaphone class="size-5 text-muted-foreground" />
-                        <CardTitle>Anuncios Recientes</CardTitle>
+                        <CardTitle>Comunicados Recientes</CardTitle>
                     </div>
                     <Button variant="ghost" size="sm" as-child>
                         <Link :href="route('parent.announcements')">
@@ -212,11 +221,11 @@ function getTypeBadgeVariant(type: string): 'default' | 'secondary' | 'destructi
                             <div>
                                 <div class="font-medium">{{ announcement.title }}</div>
                                 <div class="text-xs text-muted-foreground">
-                                    {{ new Date(announcement.published_at).toLocaleDateString('es-ES') }}
+                                    {{ formatDate(announcement.published_at) }}
                                 </div>
                             </div>
                         </div>
-                        <Badge :variant="getTypeBadgeVariant(announcement.type)">{{ announcement.type }}</Badge>
+                        <Badge :variant="getTypeBadgeVariant(announcement.type)">{{ typeLabels[announcement.type] ?? announcement.type }}</Badge>
                     </div>
                 </div>
             </CardContent>

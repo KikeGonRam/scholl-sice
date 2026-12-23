@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
 import { onMounted } from 'vue'
-import AppLayout from '@/Layouts/AppLayout.vue'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import SchoolLayout from '@/Layouts/SchoolLayout.vue'
+import { Button } from '@/Components/ui/button'
+import { Badge } from '@/Components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card'
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/Components/ui/table'
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem,
     DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@/Components/ui/dropdown-menu'
 import {
     Plus, MoreVertical, Eye, Pencil, Play,
     X, Copy, Trash2, CalendarDays,
@@ -20,8 +20,9 @@ import {
 import type { SchoolYear, PaginatedData } from '@/types'
 import { useSchoolYears } from '@/composables/useSchoolYears'
 import { useBreadcrumbs } from '@/composables/useBreadcrumbs'
+import Pagination from '@/Components/ui/Pagination.vue'
 
-defineOptions({ layout: AppLayout })
+defineOptions({ layout: SchoolLayout })
 
 const props = defineProps<{
     school: { id: number; name: string; slug: string }
@@ -88,7 +89,7 @@ function fmt(date: string): string {
                     {{ schoolYears.total }} ciclo{{ schoolYears.total !== 1 ? 's' : '' }} registrado{{ schoolYears.total !== 1 ? 's' : '' }}
                 </p>
             </div>
-            <Button as-child>
+            <Button v-if="$can('planning')" as-child>
                 <Link :href="route('school.school-years.create', school.slug)">
                     <Plus class="size-4 mr-2" /> Nuevo ciclo
                 </Link>
@@ -176,7 +177,7 @@ function fmt(date: string): string {
                                         </Link>
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
-                                        v-if="year.is_editable"
+                                        v-if="$can('planning') && (year.is_editable)"
                                         as-child
                                     >
                                         <Link :href="route('school.school-years.edit',
@@ -186,20 +187,20 @@ function fmt(date: string): string {
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
-                                        v-if="year.can_activate"
+                                        v-if="$can('planning') && (year.can_activate)"
                                         :disabled="isProcessing"
                                         @click="activate(year.id)"
                                     >
                                         <Play class="size-4 mr-2" /> Activar
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
-                                        v-if="year.can_close"
+                                        v-if="$can('planning') && (year.can_close)"
                                         :disabled="isProcessing"
                                         @click="close(year.id, year.name)"
                                     >
                                         <X class="size-4 mr-2" /> Cerrar ciclo
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem
+                                    <DropdownMenuItem v-if="$can('planning')"
                                         :disabled="isProcessing"
                                         @click="cloneYear(year.id)"
                                     >
@@ -207,7 +208,7 @@ function fmt(date: string): string {
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator v-if="year.is_editable" />
                                     <DropdownMenuItem
-                                        v-if="year.is_editable"
+                                        v-if="$can('planning') && (year.is_editable)"
                                         class="text-destructive focus:text-destructive"
                                         :disabled="isProcessing"
                                         @click="deleteYear(year.id)"
@@ -233,5 +234,6 @@ function fmt(date: string): string {
                 </TableBody>
             </Table>
         </div>
+        <Pagination v-if="schoolYears.last_page > 1" :links="schoolYears.links" />
     </div>
 </template>
