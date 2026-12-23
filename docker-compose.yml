@@ -93,7 +93,7 @@ services:
       - sice
 
   node:
-    image: node:20-alpine
+    image: node:22-alpine
     container_name: sice-node
     working_dir: /var/www/html
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
